@@ -1,0 +1,15 @@
+CylinderCubeSorter (PolyScope 3.15.8 commissioning template)
+  Socket helper definitions / commissioning settings
+  vision_startup() [conveyor OFF; blocks motion until commissioned]
+  Reference home
+  Loop 1 completed-object cycle [editable count]
+    vision_before_feed() [capacity + clear sensor]
+    Source pallet -> conveyor feed [reteach]
+    vision_after_feed()
+    vision_class = vision_inspect()
+    If cylinder: cylinder pickup / gripping / pallet [reteach]
+    If cube: cube pickup / gripping / pallet [reteach]
+    If unsupported: HOLD
+    Return clear [reteach]
+    vision_complete_cycle() [separate monotonic counts]
+  vision_finish() [belt OFF, close socket, halt]

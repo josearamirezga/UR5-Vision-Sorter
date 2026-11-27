@@ -1,0 +1,68 @@
+thread vs_operator_worker():
+  local n = vs_active
+  global vs_manual_slot = -1
+  if n == 100:
+    if vs_load != 0:
+      global vs_error = 16
+    else:
+      movej(HOME_JOINTS, a=0.5, v=0.25)
+      if vs_phase == 6:
+        set_payload(0.92)
+      end
+    end
+  elif n == 101:
+    if vs_phase != 6 or vs_load != 1:
+      global vs_error = 16
+    else:
+      vs_run_action(21)
+      set_payload(0.92)
+    end
+  elif n == 102:
+    if vs_phase != 6 or vs_load != 0:
+      global vs_error = 16
+    else:
+      vs_run_action(21)
+      set_payload(0.92)
+    end
+  elif n >= 1000:
+    global vs_manual_slot = (n - 1000) % 16
+    local base = floor((n - 1000) / 16)
+    if base == 4 or base == 5 or base == 8:
+      vs_prepare_source()
+    elif base == 37 or base == 38 or base == 42:
+      vs_prepare_cylinder()
+    elif base == 43 or base == 44 or base == 48:
+      vs_prepare_cube()
+    else:
+      global vs_error = 16
+    end
+    if vs_error == 0:
+      vs_run_action(base)
+    end
+    global vs_manual_slot = -1
+  else:
+    vs_run_action(n)
+  end
+  global vs_done = True
+end
+
+def vs_launch(n):
+  global vs_active = n
+  global vs_mode = 0
+  if vs_phase == 1:
+    global vs_mode = 1
+  end
+  global vs_motion_type = vs_kind(n)
+  if n == 100:
+    global vs_motion_type = 1
+  elif n == 101 or n == 102:
+    global vs_motion_type = 3
+  elif n >= 1000:
+    global vs_motion_type = 2
+  end
+  global vs_done = False
+  global vs_error = 0
+  global vs_busy = True
+  global vs_worker_handle = run vs_operator_worker()
+  return 0
+end

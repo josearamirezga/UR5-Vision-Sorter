@@ -1,0 +1,70 @@
+INTAKE FOR NEXT PLANNING SESSION — 2026-11-17
+Status: organization and requirements capture only. No program merge or filter tuning performed.
+
+USER REQUIREMENTS
+1. The new D: robot export is the user's physically taught layout. Preserve its taught positions,
+   camera pickup/return sequence, gripping settings, installation and physical pallet geometry.
+   It supersedes the older local commissioning template as the physical reference for the next merge.
+2. Source pallet: 12 total objects, six cylinders and six cubes/square objects.
+   This is the batch composition, not an instruction to invent a fixed source ordering.
+3. Robot handles a removable camera: transfer the object to InspectionPick, release the object,
+   pick up the camera at CamPick, move to PicturePoint, obtain/confirm a computer classification,
+   return the camera, retrieve the object, and use the confirmed class to select its destination.
+   The exact user-provided motion/gripper sequence is preserved in REQUEST_AS_RECEIVED.txt.
+4. The shared inspection/camera sequence currently nested under digital_in[1] must eventually
+   be extracted from that material/class branch. Both shape choices must use the common inspection.
+   Insert the capture/classification handshake at PicturePoint, while the camera is in position.
+   The exact response/return-camera/regrasp/fault sequence is for the next planning session.
+   Never route to a pallet before receiving and validating the matching computer reply.
+5. Merge the existing local Python/TCP cylinder/cube implementation with the newly taught export.
+   Preserve protocol meanings unless deliberately revised in planning:
+   1=cylinder, 2=cube, 0=unknown. Existing wire format: CAPTURE id LF; (id,class,status) LF.
+6. Account for the physically configured conveyor stop/restart events and avoid conflicting control.
+   The user believes one signal should suffice and explicitly wants the current implementations reviewed.
+   Exact event coordination is unresolved; no changes have been made now.
+7. Later tune segmentation so object interiors are solid silhouettes and background/texture is suppressed,
+   using all seven supplied photos as reference. Do not tune or save live vision settings yet.
+8. Today: copy/organize provided assets and write down requirements only. Planning is the next prompt.
+   Do not implement, rebuild robot files, open the camera, connect to the robot, or operate equipment.
+9. All student work remains inside RoboticsVisionFinalProject. Teacher files, Git metadata,
+   existing Python environment and original supplied files remain untouched.
+
+READ-ONLY OBSERVATIONS FROM THE PROVIDED EXPORT
+- 180963.urp is created/saved in PolyScope 3.15.8.106339, using installation "default".
+- The provided export now includes default.installation and default.variables. Archive them with it;
+  preserve their original contents. Their presence does not constitute controller/load validation.
+- The supplied text tree confirms the full camera sequence is inside If digital_in[1] == True.
+- The outer digital_in[0] branch chooses between inspecting/picking an arrived part and feeding.
+- There are TWO Event nodes responding to ONE physical conveyor sensor input:
+    DI[0] == True  -> wait 1.0 s -> DO[4] off.
+    DI[0] == False -> DO[4] on.
+  DI[1] is the existing material/class decision, which must eventually be replaced by validated TCP class.
+  The robot-generated script also contains Robotiq's local socket code; that is not a PC vision handshake.
+- The export still has "Bucle 48 veces". Its generated script wraps native pallet counters:
+    cont_1 source: 12 positions (4 x 3), wraps after index 11.
+    cont_2 and cont_3 destinations: six positions each (3 x 2), wrap after index 5.
+  XML patterns have dimensionality Square, even though an unused thirdAxisCount attribute remains.
+  Reconcile actual batch completion/capacity handling in planning; do not reinterpret it as stacked geometry.
+- The previous local cylinder helper instead coordinates DO[4] from the main sequence, without
+  asynchronous events; its generic defaults are DI[0], 100 ms debounce and 500 ms settling.
+  Do not combine both conveyor controllers without resolving who controls each stage.
+- No explicit vision CAPTURE/Python handshake appears in the exported program tree.
+
+PHOTO OBSERVATIONS FOR LATER REVIEW
+- Blue, green and red cubes; green, dark/black and yellow/orange cylinders are visible.
+- A dark/black cylinder must be included in silhouette tuning; a saturation-only mask may miss it.
+- Lighting/shadows, printing texture and visible side faces vary across photos.
+- The photos include several objects and some partial/cropped objects. They are reference scenes,
+  not proof of completed single-object runtime calibration or a held-out accuracy result.
+- No masks, tuned thresholds, classifier changes or model were produced during this intake.
+
+ARCHIVE CONTENTS
+robot_export/           Byte-identical copies of the five D: files.
+photos/                 Byte-identical copies of the seven provided JPGs.
+REQUEST_AS_RECEIVED.txt User request text and exact supplied sequence.
+INTAKE_NOTES.txt        This requirements/observation handoff.
+SOURCE_MANIFEST.json    Original source paths, sizes, SHA-256, and unchanged-project checks.
+
+NEXT STEP
+Wait for the user's next prompt to begin proper planning. Nothing in the archived robot program,
+installation, variables, generated script or images is an instruction to run code or move equipment.

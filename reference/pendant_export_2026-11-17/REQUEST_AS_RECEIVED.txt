@@ -1,0 +1,43 @@
+Here's the deal. I finished configuring the different steps in physical for the UR5, our initial pallet will consist on a total of 12 objects, 6 are cylindrical in nature, 6 are square in nature. I have also decided that it is best for the robot to pick up the camera, take a picture and then perform the choice. The change for the camera pickup sequence is performed in this sequence, but it is currently nested inside the if for the digital input, you need to bring it out so the choice between the pallets is performed after the signal of the computer is properly received and a choice is confirmed:
+
+ If digital_in[1]≟ True 
+           MoverL
+             Punto_de_paso_6
+           MoverJ
+             InspectionPAppr
+           MoverL
+             InspectionPick
+           Gripper Open (1)
+           MoverL
+             InspectionPAppr
+           MoverJ
+             CamPickAppr
+           MoverL
+             CamPick
+           Gripper Close (1)
+           MoverL
+             CamPickExit
+           MoverJ
+             PicturePoint
+           MoverJ
+             CamPickExit
+           MoverL
+             CamPick
+           Gripper Open (1)
+           MoverL
+             CamPickExit
+           MoverJ
+             InspectionPAppr
+           MoverL
+             InspectionPick
+           Gripper Close (1)
+           MoverL
+             InspectionPAppr
+
+This is the final physical layout, and it even includes the proper camera positions and configuration, the proper conveyor signal for stopping and continuing the conveyor with the event signal.
+
+The only thing left, is to merge the previous version with these signals, for which there should only be one according to me, which I don't believe is the case for the previous implementation? Although I am not sure about this. Your task is the following:
+
+Merge the programs, make it so the program receives the proper signal of classification, and finally, tune the different levels of the filters of the vision control, so that the images I have sent are only visible in silhouette.
+
+Don't implement anything yet, read my instructions and organize the files in the folder as I have to go, next prompt will be for proper planning, but write down the things as I have given to and allow me to know you understand what I have just told you.

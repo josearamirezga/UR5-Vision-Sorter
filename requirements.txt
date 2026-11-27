@@ -1,0 +1,5 @@
+# Verified with Python 3.13.15. Tkinter is supplied by the Windows Python installer.
+opencv-python==4.13.0.92
+numpy==2.5.2
+matplotlib==3.11.1
+Pillow==12.3.0

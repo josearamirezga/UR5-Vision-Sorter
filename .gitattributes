@@ -1,0 +1,10 @@
+# Normalize ordinary text while preserving byte-sensitive robot exports.
+* text=auto
+
+robot/** -text
+reference/original* -text
+reference/pendant_export_2026-11-17/robot_export/** -text
+reference/pendant_export_2026-11-17/photos/** -text
+reference/photos/** -text
+
+*.onnx binary

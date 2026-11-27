@@ -1,0 +1,1079 @@
+<?xml version='1.0' encoding='utf-8'?>
+<URProgram name="CylinderCubeSorter" installation="default" installationRelativePath="default" directory="." createdIn="3.15.8.106339" lastSavedIn="3.15.8.106339" robotSerialNumber="2015350901">
+  <kinematics status="NOT_INITIALIZED" validChecksum="true">
+    <deltaTheta value="0.0, 0.0, 0.0, 0.0, 0.0, 0.0" />
+    <a value="0.0, -0.425, -0.39225, 0.0, 0.0, 0.0" />
+    <d value="0.089159, 0.0, 0.0, 0.10915, 0.09465, 0.0823" />
+    <alpha value="1.570796327, 0.0, 0.0, 1.570796327, -1.570796327, 0.0" />
+    <jointChecksum value="-1078840815, 38255417, 1695821943, 1131652943, 1705620368, -406303344" />
+  </kinematics>
+  <children>
+    <MainProgram runOnlyOnce="true" InitVariablesNode="false">
+      <children>
+        <Comment comment="COMMISSIONING TEMPLATE: all original coordinates/gripping/pallet patterns require reteaching. Motion is blocked until vision_commissioned is True." />
+        <Script type="File">
+          <cachedContents># UR5 CB3 / PolyScope 3.15.8. Include once before the main program.
+# This file contains communication and conveyor helpers, not a complete motion program.
+# Edit these values on the pendant; reteach ALL reference positions before enabling motion.
+global vision_commissioned = False
+global vision_pc_ip = "192.168.10.1"
+global vision_pc_port = 50000
+global vision_sensor_di = 0
+global vision_sensor_active_high = True
+global vision_conveyor_do = 4
+global vision_debounce_s = 0.1
+global vision_transport_delay_s = 0.0
+global vision_settle_s = 0.5
+global vision_arrival_timeout_s = 30.0
+global vision_clear_timeout_s = 5.0
+# Set capacities to the actual, newly taught non-stacked pallet capacities.
+global vision_source_capacity = 0
+global vision_cylinder_capacity = 0
+global vision_cube_capacity = 0
+global vision_fed = 0
+global vision_cylinder_count = 0
+global vision_cube_count = 0
+global vision_completed = 0
+global vision_request_id = 0
+global vision_class = 0
+global vision_connected = False
+
+def vision_sensor_present():
+  return get_standard_digital_in(vision_sensor_di) == vision_sensor_active_high
+end
+
+def vision_hold(message):
+  set_standard_digital_out(vision_conveyor_do, False)
+  socket_close("vision_socket")
+  global vision_connected = False
+  global vision_class = 0
+  popup(message, "Vision sorting HOLD", False, True, True)
+  halt
+end
+
+def vision_startup():
+  set_standard_digital_out(vision_conveyor_do, False)
+  if not vision_commissioned:
+    vision_hold("Reteach feed, both pickups, gripping, pallets and clear positions. Set capacities and commissioned only after setup.")
+  end
+  if vision_sensor_di &lt; 0 or vision_sensor_di &gt; 7 or vision_conveyor_do &lt; 0 or vision_conveyor_do &gt; 7:
+    vision_hold("Invalid standard digital I/O index.")
+  end
+  if vision_source_capacity &lt; 1 or vision_cylinder_capacity &lt; 1 or vision_cube_capacity &lt; 1:
+    vision_hold("Set source, cylinder and cube capacities to the actual pallet capacities.")
+  end
+  if vision_debounce_s &lt;= 0 or vision_transport_delay_s &lt; 0 or vision_settle_s &lt; 0 or vision_arrival_timeout_s &lt;= 0 or vision_clear_timeout_s &lt;= 0:
+    vision_hold("Invalid sensor or conveyor timing.")
+  end
+  global vision_connected = socket_open(vision_pc_ip, vision_pc_port, "vision_socket")
+  if not vision_connected:
+    vision_hold("Cannot connect to Python. Start the service and check Ethernet IP, port and firewall.")
+  end
+end
+
+def vision_wait_clear():
+  local elapsed = 0.0
+  local stable = 0.0
+  while stable &lt; vision_debounce_s:
+    if not vision_sensor_present():
+      stable = stable + 0.01
+    else:
+      stable = 0.0
+    end
+    if elapsed &gt;= vision_clear_timeout_s:
+      vision_hold("Object sensor did not clear. Conveyor remains stopped.")
+    end
+    sleep(0.01)
+    elapsed = elapsed + 0.01
+  end
+end
+
+def vision_before_feed():
+  set_standard_digital_out(vision_conveyor_do, False)
+  global vision_class = 0
+  if vision_fed &gt;= vision_source_capacity:
+    vision_hold("Source pallet exhausted. Reconcile counters and reload before restarting.")
+  end
+  if cont_1 != vision_fed:
+    vision_hold("Source pattern wrapped or counters disagree. Reconcile the pallet before feeding.")
+  end
+  vision_wait_clear()
+end
+
+def vision_after_feed():
+  global vision_fed = vision_fed + 1
+end
+
+def vision_inspect():
+  global vision_class = 0
+  local elapsed = 0.0
+  local stable = 0.0
+  set_standard_digital_out(vision_conveyor_do, True)
+  while stable &lt; vision_debounce_s:
+    if vision_sensor_present():
+      stable = stable + 0.01
+    else:
+      stable = 0.0
+    end
+    if elapsed &gt;= vision_arrival_timeout_s:
+      vision_hold("No stable object arrival before timeout.")
+    end
+    sleep(0.01)
+    elapsed = elapsed + 0.01
+  end
+  sleep(vision_transport_delay_s)
+  set_standard_digital_out(vision_conveyor_do, False)
+  sleep(vision_settle_s)
+  if not vision_connected:
+    vision_hold("Vision socket is disconnected.")
+  end
+  if vision_request_id &gt;= 2000000000:
+    vision_hold("Request identifier exhausted. Restart with reconciled counters.")
+  end
+  global vision_request_id = vision_request_id + 1
+  local message = str_cat("CAPTURE ", vision_request_id)
+  if not socket_send_string(message, "vision_socket"):
+    vision_hold("Capture request could not be sent.")
+  end
+  if not socket_send_byte(10, "vision_socket"):
+    vision_hold("Capture request terminator could not be sent.")
+  end
+  local reply = socket_read_ascii_float(3, "vision_socket", timeout=5.0)
+  if reply[0] != 3:
+    vision_hold("Incomplete response or five-second timeout. Do not reuse a stale result.")
+  end
+  if reply[1] != vision_request_id:
+    vision_hold("Mismatched inspection request identifier.")
+  end
+  if reply[3] != 0:
+    vision_hold("Python returned UNKNOWN or a camera/inspection fault after its retry. Inspect the saved images.")
+  end
+  if reply[2] != 1 and reply[2] != 2:
+    vision_hold("Unsupported shape code.")
+  end
+  if reply[2] == 1 and vision_cylinder_count &gt;= vision_cylinder_capacity:
+    vision_hold("Cylinder pallet full. Object remains at inspection station.")
+  end
+  if reply[2] == 2 and vision_cube_count &gt;= vision_cube_capacity:
+    vision_hold("Cube pallet full. Object remains at inspection station.")
+  end
+  if reply[2] == 1 and cont_2 != vision_cylinder_count:
+    vision_hold("Cylinder pattern wrapped or counters disagree. Do not reuse occupied positions.")
+  end
+  if reply[2] == 2 and cont_3 != vision_cube_count:
+    vision_hold("Cube pattern wrapped or counters disagree. Do not reuse occupied positions.")
+  end
+  return reply[2]
+end
+
+def vision_complete_cycle():
+  set_standard_digital_out(vision_conveyor_do, False)
+  if vision_class == 1:
+    global vision_cylinder_count = vision_cylinder_count + 1
+  elif vision_class == 2:
+    global vision_cube_count = vision_cube_count + 1
+  else:
+    vision_hold("Cycle completion without a valid shape.")
+  end
+  global vision_completed = vision_completed + 1
+  global vision_class = 0
+  vision_wait_clear()
+end
+
+def vision_finish():
+  set_standard_digital_out(vision_conveyor_do, False)
+  socket_close("vision_socket")
+  global vision_connected = False
+  popup("Requested completed-object cycles finished. Conveyor stopped.", "Vision sorting", False, False, True)
+  halt
+end
+</cachedContents>
+          <file>cylinder_cube_client.script</file>
+        </Script>
+        <Script type="Line">
+          <expression>
+            <ExpressionChar character="v" />
+            <ExpressionChar character="i" />
+            <ExpressionChar character="s" />
+            <ExpressionChar character="i" />
+            <ExpressionChar character="o" />
+            <ExpressionChar character="n" />
+            <ExpressionChar character="_" />
+            <ExpressionChar character="s" />
+            <ExpressionChar character="t" />
+            <ExpressionChar character="a" />
+            <ExpressionChar character="r" />
+            <ExpressionChar character="t" />
+            <ExpressionChar character="u" />
+            <ExpressionChar character="p" />
+            <ExpressionChar character="(" />
+            <ExpressionChar character=")" />
+          </expression>
+        </Script>
+        <Set type="NoAction" payload="0.92" tcpAsCog="true" />
+        <Move motionType="MoveJ" speed="1.0471975511965976" acceleration="1.3962634015954636" useActiveTCP="true">
+          <children>
+            <Waypoint type="Fixed" name="HOME_REFERENCE_Punto_de_paso_8" kinematicsFlags="4">
+              <motionParameters />
+              <position joints="-3.5587941304981996E-5, -1.570796314870016, 4.8160552978515625E-5, -1.5707481543170374, 8.388957940042019E-5, 1.1984225238848012E-5" pose="-1.9524486593334143E-5, -0.3654499988023553, 1.0010590011021354, 6.667148664542732E-5, 2.22136314732644, -2.2213631590130225" />
+              <poseInFeatureCoordinates pose="-1.9524486593334143E-5, -0.3654499988023553, 1.0010590011021354, 6.667148527887021E-5, 2.221363147327858, -2.2213631590144405" />
+              <outputFlangePose pose="-2.7928971445653033E-5, -0.19144999900533052, 1.0010589997314967, 6.667148527887021E-5, 2.221363147327858, -2.2213631590144405" />
+            </Waypoint>
+          </children>
+        </Move>
+        <Loop type="Counting" count="1">
+          <loopVariable name="Vision_cycle_iteration" prefersPersistentValue="false">
+            <initializeExpression />
+          </loopVariable>
+          <children>
+            <Comment comment="One iteration is ONE completed feed/inspect/sort cycle. Increase this Loop count only after commissioning." />
+            <Script type="Line">
+              <expression>
+                <ExpressionChar character="v" />
+                <ExpressionChar character="i" />
+                <ExpressionChar character="s" />
+                <ExpressionChar character="i" />
+                <ExpressionChar character="o" />
+                <ExpressionChar character="n" />
+                <ExpressionChar character="_" />
+                <ExpressionChar character="b" />
+                <ExpressionChar character="e" />
+                <ExpressionChar character="f" />
+                <ExpressionChar character="o" />
+                <ExpressionChar character="r" />
+                <ExpressionChar character="e" />
+                <ExpressionChar character="_" />
+                <ExpressionChar character="f" />
+                <ExpressionChar character="e" />
+                <ExpressionChar character="e" />
+                <ExpressionChar character="d" />
+                <ExpressionChar character="(" />
+                <ExpressionChar character=")" />
+              </expression>
+            </Script>
+            <Comment comment="FEED SOURCE: reteach source pallet and conveyor drop; existing DO[0] action is inherited from the reference." />
+            <Move motionType="MoveJ" speed="1.0471975511965976" acceleration="1.3962634015954636" useActiveTCP="true">
+              <children>
+                <Waypoint type="Fixed" name="FEED_REFERENCE_Pick_Approach" kinematicsFlags="3">
+                  <motionParameters />
+                  <position joints="-0.011439148579732716, -0.9799864927874964, 0.6895599365234375, -1.292197052632467, -1.5650880972491663, 3.35932825691998E-4" pose="-0.7114560464544347, -0.10248144236464857, 0.29928379254169657, -2.2312753875354034, -2.2052298639656334, 0.019411623598331013" />
+                  <poseInFeatureCoordinates pose="-0.7114560464544347, -0.10248144236464857, 0.29928379254169657, -2.2312753875353675, -2.205229863965598, 0.01941162359834113" />
+                  <outputFlangePose pose="-0.7093869541309338, -0.10151182055277479, 0.47326878813183004, -2.2312753875353675, -2.205229863965598, 0.01941162359834113" />
+                </Waypoint>
+              </children>
+            </Move>
+            <Set type="DigitalOutput">
+              <pin referencedName="digital_out[0]" />
+              <digitalValue>1</digitalValue>
+            </Set>
+            <Contributed strategyClass="com.robotiq.urcap.gripper.GripperNode" strategyProgramNodeType="Gripper" strategyURCapDeveloper="Robotiq Inc." strategyURCapName="Robotiq_Grippers">
+              <dataModel>
+                <data key="position" value="0.0" />
+                <data key="force" value="100.0" />
+                <data key="speed" value="100.0" />
+                <data key="positionInDouble" value="0.0" />
+                <data key="forceInDouble" value="100.0" />
+                <data key="speedInDouble" value="100.0" />
+                <data key="slaveIds" value="[9]" />
+                <data key="blocking" value="true" />
+              </dataModel>
+              <state isChildrenLocked="true" />
+            </Contributed>
+            <Pallet>
+              <pattern dimensionality="Box" firstAxisCount="3" secondAxisCount="4" thirdAxisCount="2" motionType="MoveL" speed="0.25" acceleration="1.2" useActiveTCP="true">
+                <counterVariable name="cont_1" prefersPersistentValue="false">
+                  <initializeExpression>
+                    <ExpressionChar character="0" />
+                  </initializeExpression>
+                </counterVariable>
+                <patternPoseVariable name="pose_1" prefersPersistentValue="false">
+                  <initializeExpression />
+                </patternPoseVariable>
+                <feature class="GeomFeatureReference" referencedName="Joint_0_name" />
+                <children>
+                  <Waypoint type="Fixed" name="FEED_REFERENCE_Esquina1_1" kinematicsFlags="3">
+                    <motionParameters />
+                    <position joints="-0.18097383180727178, -0.8358929792987269, 1.0883221626281738, -1.7965696493731897, -1.5651000181781214, -0.16705257097353154" pose="-0.7601915562013655, 0.0266503171122866, 0.04777000130510595, 2.2190327993823185, 2.1881879520421847, 0.016574802257979485" />
+                    <poseInFeatureCoordinates pose="-0.7601915562013655, 0.0266503171122866, 0.04777000130510595, 2.219032799382312, 2.188187952042178, 0.0165748022579846" />
+                    <outputFlangePose pose="-0.7645749209334327, 0.028459974382491357, 0.22170536646754227, 2.219032799382312, 2.188187952042178, 0.0165748022579846" />
+                  </Waypoint>
+                  <Waypoint type="Fixed" name="FEED_REFERENCE_Esquina2_1" kinematicsFlags="3">
+                    <motionParameters />
+                    <position joints="0.18237368762493134, -0.7247164885150355, 0.8902912139892578, -1.713909927998678, -1.556030575429098, 0.19614169001579285" pose="-0.7602989700536434, -0.2550553421360529, 0.04791783807894495, 2.2191561251364678, 2.1884482009752726, 0.016046654291889565" />
+                    <poseInFeatureCoordinates pose="-0.7602989700536434, -0.2550553421360529, 0.04791783807894495, 2.2191561251364673, 2.188448200975272, 0.016046654291883053" />
+                    <outputFlangePose pose="-0.7646076011542314, -0.2532374796048123, 0.22185498498510917, 2.2191561251364673, 2.188448200975272, 0.016046654291883053" />
+                  </Waypoint>
+                  <Waypoint type="Fixed" name="FEED_REFERENCE_Esquina3_1" kinematicsFlags="3">
+                    <motionParameters />
+                    <position joints="0.2439100742340088, -1.1804049650775355, 1.646017074584961, -2.0147369543658655, -1.5547125975238245, 0.2575424909591675" pose="-0.5561492610342607, -0.25513311833082325, 0.04781594728015798, 2.2189789391088226, 2.188551714403257, 0.01628750845827454" />
+                    <poseInFeatureCoordinates pose="-0.5561492610342607, -0.25513311833082325, 0.04781594728015798, 2.218978939108822, 2.1885517144032565, 0.016287508458281374" />
+                    <outputFlangePose pose="-0.560483548558816, -0.2533279648541148, 0.221752589114419, 2.218978939108822, 2.1885517144032565, 0.016287508458281374" />
+                  </Waypoint>
+                  <Waypoint type="Fixed" name="FEED_REFERENCE_Esquina4_1" kinematicsFlags="3">
+                    <motionParameters />
+                    <position joints="-0.2470000425921839, -1.2951515356646937, 1.8051743507385254, -2.0541847387896937, -1.5668371359454554, -0.233161751423971" pose="-0.5561619398584727, 0.026622709814255765, 0.04789213782483884, 2.219111383268741, 2.1884977975693087, 0.016255022477246594" />
+                    <poseInFeatureCoordinates pose="-0.5561619398584727, 0.026622709814255765, 0.04789213782483884, 2.2191113832687384, 2.188497797569306, 0.01625502247724678" />
+                    <outputFlangePose pose="-0.5604866743654963, 0.028423646086167674, 0.2218290611619735, 2.2191113832687384, 2.188497797569306, 0.01625502247724678" />
+                  </Waypoint>
+                  <Waypoint type="Fixed" name="FEED_REFERENCE_Esquina5_1" kinematicsFlags="3">
+                    <motionParameters />
+                    <position joints="-0.18093759218324834, -0.8012259642230433, 1.14683198928833, -1.8897164503680628, -1.5651000181781214, -0.1671364943133753" pose="-0.7601796041274209, 0.02662040496544379, 0.002786680283432208, 2.21888362687355, 2.1883036285782294, 0.016600609766856882" />
+                    <poseInFeatureCoordinates pose="-0.7601796041274209, 0.02662040496544379, 0.002786680283432208, 2.2188836268735694, 2.188303628578248, 0.016600609766859894" />
+                    <outputFlangePose pose="-0.7645681742846809, 0.02843084365797134, 0.17672190605358895, 2.2188836268735694, 2.188303628578248, 0.016600609766859894" />
+                  </Waypoint>
+                  <Waypoint type="Fixed" name="FEED_REFERENCE_Esquina6_1" kinematicsFlags="3">
+                    <motionParameters />
+                    <position joints="0.18232575058937073, -0.6965535322772425, 0.9561986923217773, -1.8076613585101526, -1.5561144987689417, 0.19618962705135345" pose="-0.7602578289724236, -0.25498718622155864, 0.0027624210599998256, 2.2191826900240716, 2.1882615070335847, 0.01653091843965047" />
+                    <poseInFeatureCoordinates pose="-0.7602578289724236, -0.25498718622155864, 0.0027624210599998256, 2.2191826900240623, 2.1882615070335754, 0.016530918439646228" />
+                    <outputFlangePose pose="-0.764618297062569, -0.2531935377500517, 0.17669852755659668, 2.2191826900240623, 2.1882615070335754, 0.016530918439646228" />
+                  </Waypoint>
+                  <Waypoint type="Fixed" name="FEED_REFERENCE_Esquina7_1" kinematicsFlags="3">
+                    <motionParameters />
+                    <position joints="0.24382618069648743, -1.1275656859027308, 1.6988763809204102, -2.120336357747213, -1.5546887556659144, 0.25755447149276733" pose="-0.556140284400231, -0.25508519871568325, 0.002721845055412203, 2.219033733002505, 2.1883936023677637, 0.01639980187738091" />
+                    <poseInFeatureCoordinates pose="-0.556140284400231, -0.25508519871568325, 0.002721845055412203, 2.219033733002502, 2.1883936023677606, 0.016399801877383657" />
+                    <outputFlangePose pose="-0.5604921615601031, -0.2532798208054073, 0.17665804535824298, 2.219033733002502, 2.1883936023677606, 0.016399801877383657" />
+                  </Waypoint>
+                  <Waypoint type="Fixed" name="FEED_REFERENCE_Esquina8_1" kinematicsFlags="3">
+                    <motionParameters />
+                    <position joints="-0.24702388445009404, -1.2361066977130335, 1.8596925735473633, -2.1674936453448694, -1.5668614546405237, -0.23302966753114873" pose="-0.5561212285069219, 0.02663229146008206, 0.0027723210496512773, 2.2191359646675024, 2.1881804005323966, 0.016493918892521373" />
+                    <poseInFeatureCoordinates pose="-0.5561212285069219, 0.02663229146008206, 0.0027723210496512773, 2.2191359646675086, 2.1881804005324037, 0.01649391889252436" />
+                    <outputFlangePose pose="-0.5604898199066122, 0.028440037356153955, 0.1767080777644734, 2.2191359646675086, 2.1881804005324037, 0.01649391889252436" />
+                  </Waypoint>
+                </children>
+              </pattern>
+              <actionSequence name="SecuenciaPalé" motionType="MoveL" speed="0.25" acceleration="1.2" useActiveTCP="true">
+                <anchorWaypoint type="Fixed" name="FEED_REFERENCE_PuntoDePatrón_1" kinematicsFlags="3">
+                  <motionParameters />
+                  <position joints="-0.18111783662904912, -0.833592716847555, 1.0937647819519043, -1.8043072859393519, -1.5651238600360315, -0.16750842729677373" pose="-0.760140621841317, 0.0267573771675379, 0.04417524102855655, 2.218695566768652, 2.188538527762078, 0.016598222081218517" />
+                  <poseInFeatureCoordinates pose="-0.760140621841317, 0.0267573771675379, 0.04417524102855655, 2.218695566768658, 2.1885385277620846, 0.016598222081213344" />
+                  <outputFlangePose pose="-0.7645253712022242, 0.028563749534268393, 0.21811060543704805, 2.218695566768658, 2.1885385277620846, 0.016598222081213344" />
+                </anchorWaypoint>
+                <feature class="GeomFeatureReference" referencedName="Joint_0_name" />
+                <children>
+                  <Waypoint type="Fixed" name="FEED_REFERENCE_Acercar_1" kinematicsFlags="3">
+                    <motionParameters />
+                    <position joints="-0.18091375032533819, -0.8725007216082972, 0.9320721626281738, -1.6038840452777308, -1.5651000181781214, -0.16700488725771123" pose="-0.7602410893304963, 0.02661341127016694, 0.13261767110748715, 2.2191200353843263, 2.1883021811544228, 0.01642365577434757" />
+                    <poseInFeatureCoordinates pose="-0.7602410893304963, 0.02661341127016694, 0.13261767110748715, 2.2191200353843423, 2.1883021811544383, 0.01642365577434533" />
+                    <outputFlangePose pose="-0.7645951104360066, 0.028417417940750495, 0.30655383198309477, 2.2191200353843423, 2.1883021811544383, 0.01642365577434533" />
+                  </Waypoint>
+                  <Waypoint reference="../../anchorWaypoint" />
+                  <Set type="NoAction" payload="1.17" tcpAsCog="true" />
+                  <Contributed strategyClass="com.robotiq.urcap.gripper.GripperNode" strategyProgramNodeType="Gripper" strategyURCapDeveloper="Robotiq Inc." strategyURCapName="Robotiq_Grippers">
+                    <dataModel>
+                      <data key="position" value="100.0" />
+                      <data key="force" value="60.0" />
+                      <data key="speed" value="20.0" />
+                      <data key="positionInDouble" value="100.0" />
+                      <data key="forceInDouble" value="60.0" />
+                      <data key="speedInDouble" value="20.0" />
+                      <data key="slaveIds" value="[9]" />
+                      <data key="blocking" value="true" />
+                    </dataModel>
+                    <state isChildrenLocked="true" />
+                  </Contributed>
+                  <Wait type="Sleep">
+                    <waitTime>0.5</waitTime>
+                  </Wait>
+                  <Waypoint type="Fixed" name="FEED_REFERENCE_Salir_1" kinematicsFlags="3">
+                    <motionParameters />
+                    <position joints="-0.18088990846742803, -0.8725245634662073, 0.932096004486084, -1.6038840452777308, -1.5650399366961878, -0.16698104539980108" pose="-0.7602368616701288, 0.026578742460800883, 0.13262427366672808, 2.2190968118115975, 2.1882775388370828, 0.01634774400074541" />
+                    <poseInFeatureCoordinates pose="-0.7602368616701288, 0.026578742460800883, 0.13262427366672808, 2.219096811811613, 2.188277538837098, 0.016347744000743444" />
+                    <outputFlangePose pose="-0.7645890434975205, 0.028392928476437526, 0.30656037469938313, 2.219096811811613, 2.188277538837098, 0.016347744000743444" />
+                  </Waypoint>
+                </children>
+              </actionSequence>
+              <children>
+                <Pattern reference="../../pattern" />
+                <AnchoredSequence reference="../../actionSequence" />
+              </children>
+            </Pallet>
+            <Move motionType="MoveJ" speed="1.0471975511965976" acceleration="1.3962634015954636" useActiveTCP="true">
+              <children>
+                <Waypoint type="Fixed" name="FEED_REFERENCE_Punto_de_paso_2" kinematicsFlags="3">
+                  <motionParameters />
+                  <position joints="0.8532858490943909, -0.9088681379901331, 0.7602262496948242, -1.4136231581317347, -1.545044247304098, 0.8672980070114136" pose="-0.4004038617365856, -0.634866641719969, 0.22547978205897193, 2.219209903608452, 2.188089415148057, 0.01625943664018667" />
+                  <poseInFeatureCoordinates pose="-0.4004038617365856, -0.634866641719969, 0.22547978205897193, 2.2192099036084425, 2.188089415148048, 0.01625943664018343" />
+                  <outputFlangePose pose="-0.4047552733058546, -0.6330388130028497, 0.39941575953210917, 2.2192099036084425, 2.188089415148048, 0.01625943664018343" />
+                </Waypoint>
+              </children>
+            </Move>
+            <Move motionType="MoveL" speed="0.25" acceleration="1.2" useActiveTCP="true">
+              <feature class="GeomFeatureReference" referencedName="Joint_0_name" />
+              <children>
+                <Waypoint type="Fixed" name="FEED_REFERENCE_Punto_de_paso_4" kinematicsFlags="3">
+                  <motionParameters />
+                  <position joints="0.8633555769920349, -0.8820951620685022, 1.0181899070739746, -1.698362175618307, -1.545044247304098, 0.8772302865982056" pose="-0.4002164995867979, -0.6461471869111416, 0.10705817606812498, 2.2191330884198046, 2.1883145335036454, 0.016645739471633454" />
+                  <poseInFeatureCoordinates pose="-0.4002164995867979, -0.6461471869111416, 0.10705817606812498, 2.219133088419808, 2.1883145335036485, 0.016645739471627057" />
+                  <outputFlangePose pose="-0.40458582646248176, -0.6443629524734208, 0.280994157078739, 2.219133088419808, 2.1883145335036485, 0.016645739471627057" />
+                </Waypoint>
+                <Contributed strategyClass="com.robotiq.urcap.gripper.GripperNode" strategyProgramNodeType="Gripper" strategyURCapDeveloper="Robotiq Inc." strategyURCapName="Robotiq_Grippers">
+                  <dataModel>
+                    <data key="position" value="0.0" />
+                    <data key="force" value="60.0" />
+                    <data key="speed" value="0.0" />
+                    <data key="positionInDouble" value="0.0" />
+                    <data key="forceInDouble" value="60.0" />
+                    <data key="speedInDouble" value="0.0" />
+                    <data key="slaveIds" value="[9]" />
+                    <data key="blocking" value="true" />
+                  </dataModel>
+                  <state isChildrenLocked="true" />
+                </Contributed>
+              </children>
+            </Move>
+            <Move motionType="MoveL" speed="0.25" acceleration="1.2" useActiveTCP="true">
+              <feature class="GeomFeatureReference" referencedName="Joint_0_name" />
+              <children>
+                <Waypoint type="Fixed" name="FEED_REFERENCE_Punto_de_paso_5" kinematicsFlags="3">
+                  <motionParameters />
+                  <position joints="0.8532258868217468, -0.9087961355792444, 0.7602138519287109, -1.4135993162738245, -1.5450204054461878, 0.8672980070114136" pose="-0.40044137313122846, -0.6348512843988231, 0.2254302931718335, 2.2192635971842964, 2.1880085644725753, 0.01639061745021957" />
+                  <poseInFeatureCoordinates pose="-0.40044137313122846, -0.6348512843988231, 0.2254302931718335, 2.2192635971843027, 2.188008564472582, 0.016390617450213953" />
+                  <outputFlangePose pose="-0.40480534293582704, -0.6330314023021818, 0.39936603934466275, 2.2192635971843027, 2.188008564472582, 0.016390617450213953" />
+                </Waypoint>
+              </children>
+            </Move>
+            <Script type="Line">
+              <expression>
+                <ExpressionChar character="v" />
+                <ExpressionChar character="i" />
+                <ExpressionChar character="s" />
+                <ExpressionChar character="i" />
+                <ExpressionChar character="o" />
+                <ExpressionChar character="n" />
+                <ExpressionChar character="_" />
+                <ExpressionChar character="a" />
+                <ExpressionChar character="f" />
+                <ExpressionChar character="t" />
+                <ExpressionChar character="e" />
+                <ExpressionChar character="r" />
+                <ExpressionChar character="_" />
+                <ExpressionChar character="f" />
+                <ExpressionChar character="e" />
+                <ExpressionChar character="e" />
+                <ExpressionChar character="d" />
+                <ExpressionChar character="(" />
+                <ExpressionChar character=")" />
+              </expression>
+            </Script>
+            <Script type="Line">
+              <expression>
+                <ExpressionChar character="g" />
+                <ExpressionChar character="l" />
+                <ExpressionChar character="o" />
+                <ExpressionChar character="b" />
+                <ExpressionChar character="a" />
+                <ExpressionChar character="l" />
+                <ExpressionChar character=" " />
+                <ExpressionChar character="v" />
+                <ExpressionChar character="i" />
+                <ExpressionChar character="s" />
+                <ExpressionChar character="i" />
+                <ExpressionChar character="o" />
+                <ExpressionChar character="n" />
+                <ExpressionChar character="_" />
+                <ExpressionChar character="c" />
+                <ExpressionChar character="l" />
+                <ExpressionChar character="a" />
+                <ExpressionChar character="s" />
+                <ExpressionChar character="s" />
+                <ExpressionChar character=" " />
+                <ExpressionChar character="=" />
+                <ExpressionChar character=" " />
+                <ExpressionChar character="v" />
+                <ExpressionChar character="i" />
+                <ExpressionChar character="s" />
+                <ExpressionChar character="i" />
+                <ExpressionChar character="o" />
+                <ExpressionChar character="n" />
+                <ExpressionChar character="_" />
+                <ExpressionChar character="i" />
+                <ExpressionChar character="n" />
+                <ExpressionChar character="s" />
+                <ExpressionChar character="p" />
+                <ExpressionChar character="e" />
+                <ExpressionChar character="c" />
+                <ExpressionChar character="t" />
+                <ExpressionChar character="(" />
+                <ExpressionChar character=")" />
+              </expression>
+            </Script>
+            <If type="If" checkContinuously="false">
+              <expression>
+                <ExpressionChar character="v" />
+                <ExpressionChar character="i" />
+                <ExpressionChar character="s" />
+                <ExpressionChar character="i" />
+                <ExpressionChar character="o" />
+                <ExpressionChar character="n" />
+                <ExpressionChar character="_" />
+                <ExpressionChar character="c" />
+                <ExpressionChar character="l" />
+                <ExpressionChar character="a" />
+                <ExpressionChar character="s" />
+                <ExpressionChar character="s" />
+                <ExpressionChar character=" " />
+                <ExpressionChar character="=" />
+                <ExpressionChar character="=" />
+                <ExpressionChar character=" " />
+                <ExpressionChar character="1" />
+              </expression>
+              <children>
+                <Comment comment="CYLINDER: reteach pickup height, gripping, destination pallet and clear positions for this shape." />
+                <Contributed strategyClass="com.robotiq.urcap.gripper.GripperNode" strategyProgramNodeType="Gripper" strategyURCapDeveloper="Robotiq Inc." strategyURCapName="Robotiq_Grippers">
+                  <dataModel>
+                    <data key="position" value="0.0" />
+                    <data key="force" value="100.0" />
+                    <data key="speed" value="100.0" />
+                    <data key="positionInDouble" value="0.0" />
+                    <data key="forceInDouble" value="100.0" />
+                    <data key="speedInDouble" value="100.0" />
+                    <data key="slaveIds" value="[9]" />
+                    <data key="blocking" value="true" />
+                  </dataModel>
+                  <state isChildrenLocked="true" />
+                </Contributed>
+                <Move motionType="MoveJ" speed="1.0471975511965976" acceleration="1.3962634015954636" useActiveTCP="true">
+                  <children>
+                    <Waypoint type="Fixed" name="CYLINDER_REFERENCE_Punto_de_paso_3" kinematicsFlags="3">
+                      <motionParameters />
+                      <position joints="1.3792614936828613, -1.2451031843768519, 1.2215752601623535, -1.5527899901019495, -1.544217888508932, 1.3932065963745117" pose="-0.004983795435147377, -0.634850671168688, 0.2453614178398264, 2.218933385212516, 2.188364492206653, 0.016317964644769815" />
+                      <poseInFeatureCoordinates pose="-0.004983795435147377, -0.634850671168688, 0.2453614178398264, 2.2189333852125257, 2.188364492206663, 0.016317964644771584" />
+                      <outputFlangePose pose="-0.009340509510611071, -0.6330275504286473, 0.4192973119883083, 2.2189333852125257, 2.188364492206663, 0.016317964644771584" />
+                    </Waypoint>
+                  </children>
+                </Move>
+                <Move motionType="MoveL" speed="0.25" acceleration="1.2" useActiveTCP="true">
+                  <feature class="GeomFeatureReference" referencedName="Joint_0_name" />
+                  <children>
+                    <Waypoint type="Fixed" name="CYLINDER_REFERENCE_Punto_de_paso_1" kinematicsFlags="3">
+                      <motionParameters />
+                      <position joints="1.390720248222351, -1.186645809804098, 1.5344877243041992, -1.9244607130633753, -1.5442655722247522, 1.4046287536621094" pose="0.0022813773435426555, -0.6348505837156081, 0.09382324883991089, 2.2188801770504023, 2.1884005603071492, 0.016336928912434143" />
+                      <poseInFeatureCoordinates pose="0.0022813773435426555, -0.6348505837156081, 0.09382324883991089, 2.218880177050408, 2.188400560307155, 0.016336928912434486" />
+                      <outputFlangePose pose="-0.0020784074438218387, -0.6330275000465996, 0.26775906643520564, 2.218880177050408, 2.188400560307155, 0.016336928912434486" />
+                    </Waypoint>
+                  </children>
+                </Move>
+                <Contributed strategyClass="com.robotiq.urcap.gripper.GripperNode" strategyProgramNodeType="Gripper" strategyURCapDeveloper="Robotiq Inc." strategyURCapName="Robotiq_Grippers">
+                  <dataModel>
+                    <data key="position" value="100.0" />
+                    <data key="force" value="60.0" />
+                    <data key="speed" value="0.0" />
+                    <data key="positionInDouble" value="100.0" />
+                    <data key="forceInDouble" value="60.0" />
+                    <data key="speedInDouble" value="0.0" />
+                    <data key="slaveIds" value="[9]" />
+                    <data key="blocking" value="true" />
+                  </dataModel>
+                  <state isChildrenLocked="true" />
+                </Contributed>
+                <Move motionType="MoveL" speed="0.25" acceleration="1.2" useActiveTCP="true">
+                  <feature class="GeomFeatureReference" referencedName="Joint_0_name" />
+                  <children>
+                    <Waypoint type="Fixed" name="CYLINDER_REFERENCE_Punto_de_paso_6" kinematicsFlags="3">
+                      <motionParameters />
+                      <position joints="1.3792375326156616, -1.2451508680926722, 1.2215752601623535, -1.552850071583883, -1.5441578070269983, 1.3932305574417114" pose="-0.0049854012539434145, -0.6348612476654505, 0.24539736386392721, 2.2189057271472543, 2.188235842237844, 0.0162318119466092" />
+                      <poseInFeatureCoordinates pose="-0.0049854012539434145, -0.6348612476654505, 0.24539736386392721, 2.218905727147251, 2.1882358422378405, 0.01623181194661591" />
+                      <outputFlangePose pose="-0.009348762563313493, -0.6330176330381899, 0.4193328753708936, 2.218905727147251, 2.1882358422378405, 0.01623181194661591" />
+                    </Waypoint>
+                  </children>
+                </Move>
+                <Move motionType="MoveJ" speed="1.0471975511965976" acceleration="1.3962634015954636" useActiveTCP="true">
+                  <children>
+                    <Waypoint type="Fixed" name="CYLINDER_REFERENCE_Punto_de_paso_7" kinematicsFlags="3">
+                      <motionParameters />
+                      <position joints="2.8415980339050293, -1.4036710898028772, 1.4211440086364746, -1.5904911200152796, -1.5436065832721155, 1.2668311595916748" pose="0.5674956284104471, -0.05399725700565423, 0.24538975957493028, -0.006263447627129605, 3.131128411057061, 0.03960914083098965" />
+                      <poseInFeatureCoordinates pose="0.5674956284104471, -0.05399725700565423, 0.24538975957493028, -0.0062634476271298195, 3.131128411057061, 0.03960914083098966" />
+                      <outputFlangePose pose="0.5657285116360555, -0.058402213631643565, 0.4193250166547668, -0.0062634476271298195, 3.131128411057061, 0.03960914083098966" />
+                    </Waypoint>
+                  </children>
+                </Move>
+                <Pallet>
+                  <pattern dimensionality="Box" firstAxisCount="3" secondAxisCount="2" thirdAxisCount="2" motionType="MoveL" speed="0.25" acceleration="1.2" useActiveTCP="true">
+                    <counterVariable name="cont_2" prefersPersistentValue="false">
+                      <initializeExpression>
+                        <ExpressionChar character="0" />
+                      </initializeExpression>
+                    </counterVariable>
+                    <patternPoseVariable name="pose_2" prefersPersistentValue="false">
+                      <initializeExpression />
+                    </patternPoseVariable>
+                    <feature class="GeomFeatureReference" referencedName="Joint_0_name" />
+                    <children>
+                      <Waypoint type="Fixed" name="CYLINDER_REFERENCE_Esquina1_3" kinematicsFlags="3">
+                        <motionParameters />
+                        <position joints="3.210118532180786, -1.1934617201434534, 1.7991185188293457, -2.1883180777179163, -1.546206299458639, 1.6355385780334473" pose="0.567492969880056, 0.1546723281249082, 0.0058699773077803, -0.006151930623406608, 3.1311351141521486, 0.03965077849473769" />
+                        <poseInFeatureCoordinates pose="0.567492969880056, 0.1546723281249082, 0.0058699773077803, -0.006151930623406867, 3.1311351141521273, 0.03965077849473744" />
+                        <outputFlangePose pose="0.5657269248747984, 0.15026282046993897, 0.17980512995749676, -0.006151930623406867, 3.1311351141521273, 0.03965077849473744" />
+                      </Waypoint>
+                      <Waypoint type="Fixed" name="CYLINDER_REFERENCE_Esquina2_3" kinematicsFlags="3">
+                        <motionParameters />
+                        <position joints="2.722168445587158, -1.2027457396136683, 1.8092279434204102, -2.17611533800234, -1.5436065832721155, 1.1472989320755005" pose="0.5674808646938327, -0.12589184612829943, 0.00580690033982173, -0.006352381332958704, 3.131274375057311, 0.03959162558746121" />
+                        <poseInFeatureCoordinates pose="0.5674808646938327, -0.12589184612829943, 0.00580690033982173, -0.006352381332958418, 3.1312743750573326, 0.039591625587461494" />
+                        <outputFlangePose pose="0.565739253020773, -0.1302946535787387, 0.17974246908679947, -0.006352381332958418, 3.1312743750573326, 0.039591625587461494" />
+                      </Waypoint>
+                      <Waypoint type="Fixed" name="CYLINDER_REFERENCE_Esquina3_3" kinematicsFlags="3">
+                        <motionParameters />
+                        <position joints="2.7693684101104736, -1.0548537413226526, 1.5803771018981934, -2.0966489950763147, -1.5434873739825647, 1.1945942640304565" pose="0.6418902038367187, -0.12592260538511021, 0.005884267349809402, -0.0062344177154403276, 3.1310471864331455, 0.03960822596585996" />
+                        <poseInFeatureCoordinates pose="0.6418902038367187, -0.12592260538511021, 0.005884267349809402, -0.006234417715440253, 3.131047186433146, 0.039608225965859944" />
+                        <outputFlangePose pose="0.6401089043550178, -0.13032758463803396, 0.17981937918735014, -0.006234417715440253, 3.131047186433146, 0.039608225965859944" />
+                      </Waypoint>
+                      <Waypoint type="Fixed" name="CYLINDER_REFERENCE_Esquina4_3" kinematicsFlags="3">
+                        <motionParameters />
+                        <position joints="3.2053704261779785, -1.0456422011004847, 1.5686016082763672, -2.105522934590475, -1.5461705366717737, 1.6307384967803955" pose="0.6418728923902715, 0.1566889947437647, 0.00589026099160575, -0.006231708048624386, 3.131114325923235, 0.03962024847271563" />
+                        <poseInFeatureCoordinates pose="0.6418728923902715, 0.1566889947437647, 0.00589026099160575, -0.006231708048624306, 3.131114325923191, 0.03962024847271513" />
+                        <outputFlangePose pose="0.6401032967260822, 0.15228279769630587, 0.17982546145075445, -0.006231708048624306, 3.131114325923191, 0.03962024847271513" />
+                      </Waypoint>
+                      <Waypoint type="Fixed" name="CYLINDER_REFERENCE_Esquina5_3" kinematicsFlags="3">
+                        <motionParameters />
+                        <position joints="3.210106611251831, -1.2432940641986292, 1.753187656402588, -2.0926736036883753, -1.5463264624225062, 1.6353471279144287" pose="0.567526646379355, 0.15463688657500974, 0.04504798397595455, -0.006433893391734468, 3.1310077605775994, 0.039472178897731205" />
+                        <poseInFeatureCoordinates pose="0.567526646379355, 0.15463688657500974, 0.04504798397595455, -0.006433893391734682, 3.131007760577578, 0.0394721788977309" />
+                        <outputFlangePose pose="0.5657385084343844, 0.15024683875321285, 0.2189834031487386, -0.006433893391734682, 3.131007760577578, 0.0394721788977309" />
+                      </Waypoint>
+                      <Waypoint type="Fixed" name="CYLINDER_REFERENCE_Esquina6_3" kinematicsFlags="3">
+                        <motionParameters />
+                        <position joints="2.7221803665161133, -1.2527697722064417, 1.7629132270812988, -2.079860035573141, -1.5436185042010706, 1.1472629308700562" pose="0.5674930746245486, -0.12589320014777475, 0.04500306731764181, -0.006429051227423877, 3.1312035508516614, 0.03952006184790415" />
+                        <poseInFeatureCoordinates pose="0.5674930746245486, -0.12589320014777475, 0.04500306731764181, -0.006429051227423876, 3.1312035508516827, 0.03952006184790436" />
+                        <outputFlangePose pose="0.5657391035240985, -0.13028822404638205, 0.21893870872074658, -0.006429051227423876, 3.1312035508516827, 0.03952006184790436" />
+                      </Waypoint>
+                      <Waypoint type="Fixed" name="CYLINDER_REFERENCE_Esquina7_3" kinematicsFlags="3">
+                        <motionParameters />
+                        <position joints="2.769392251968384, -1.097630802785055, 1.5351715087890625, -2.0083535353290003, -1.5434630552874964, 1.1945703029632568" pose="0.6417999498946394, -0.12586420612784946, 0.045060158559726754, -0.006303130183906217, 3.131326550755029, 0.039826230196334876" />
+                        <poseInFeatureCoordinates pose="0.6417999498946394, -0.12586420612784946, 0.045060158559726754, -0.006303130183906452, 3.1313265507550074, 0.03982623019633456" />
+                        <outputFlangePose pose="0.6400678996461704, -0.13029295437299468, 0.21899516421102713, -0.006303130183906452, 3.1313265507550074, 0.03982623019633456" />
+                      </Waypoint>
+                      <Waypoint type="Fixed" name="CYLINDER_REFERENCE_Esquina8_3" kinematicsFlags="3">
+                        <motionParameters />
+                        <position joints="3.2053825855255127, -1.0881555716144007, 1.5237679481506348, -2.018078152333395, -1.5462663809405726, 1.6307024955749512" pose="0.6418211706335804, 0.15666900987310411, 0.04499527063606923, -0.0063045339491769855, 3.1312075114374385, 0.039461988946448666" />
+                        <poseInFeatureCoordinates pose="0.6418211706335804, 0.15666900987310411, 0.04499527063606923, -0.006304533949177388, 3.131207511437428, 0.0394619889464485" />
+                        <outputFlangePose pose="0.6400675288729625, 0.15228051281142524, 0.21893108015818877, -0.006304533949177388, 3.131207511437428, 0.0394619889464485" />
+                      </Waypoint>
+                    </children>
+                  </pattern>
+                  <actionSequence name="SecuenciaPalé" motionType="MoveL" speed="0.25" acceleration="1.2" useActiveTCP="true">
+                    <anchorWaypoint type="Fixed" name="CYLINDER_REFERENCE_PuntoDePatrón_3" kinematicsFlags="3">
+                      <motionParameters />
+                      <position joints="3.2101783752441406, -1.1934259573565882, 1.799178123474121, -2.1882460753070276, -1.5462544600116175, 1.6356104612350464" pose="0.5674348168928285, 0.15469056063082479, 0.005816975097799659, -0.006129744092453944, 3.131301743890378, 0.03956122754647195" />
+                      <poseInFeatureCoordinates pose="0.5674348168928285, 0.15469056063082479, 0.005816975097799659, -0.006129744092453719, 3.1313017438903894, 0.03956122754647213" />
+                      <outputFlangePose pose="0.5656975023312438, 0.15029129991516563, 0.17975267656035093, -0.006129744092453719, 3.1313017438903894, 0.03956122754647213" />
+                    </anchorWaypoint>
+                    <feature class="GeomFeatureReference" referencedName="Joint_0_name" />
+                    <children>
+                      <Waypoint type="Fixed" name="CYLINDER_REFERENCE_Acercar_3" kinematicsFlags="3">
+                        <motionParameters />
+                        <position joints="3.2101664543151855, -1.2652280966388147, 1.7269015312194824, -2.04431659380068, -1.5462544600116175, 1.6355984210968018" pose="0.5674529789399674, 0.1546849170285572, 0.06466123293220949, -0.006132505776048727, 3.1311523459374597, 0.03957472334820667" />
+                        <poseInFeatureCoordinates pose="0.5674529789399674, 0.1546849170285572, 0.06466123293220949, -0.00613250577604836, 3.131152345937438, 0.03957472334820641" />
+                        <outputFlangePose pose="0.5656897130617695, 0.150283898250404, 0.23859662877548551, -0.00613250577604836, 3.131152345937438, 0.03957472334820641" />
+                      </Waypoint>
+                      <Waypoint reference="../../anchorWaypoint" />
+                      <Contributed strategyClass="com.robotiq.urcap.gripper.GripperNode" strategyProgramNodeType="Gripper" strategyURCapDeveloper="Robotiq Inc." strategyURCapName="Robotiq_Grippers">
+                        <dataModel>
+                          <data key="position" value="46.27450980392157" />
+                          <data key="force" value="0.0" />
+                          <data key="speed" value="0.0" />
+                          <data key="positionInDouble" value="46.27450980392157" />
+                          <data key="forceInDouble" value="0.0" />
+                          <data key="speedInDouble" value="0.0" />
+                          <data key="slaveIds" value="[9]" />
+                          <data key="blocking" value="true" />
+                        </dataModel>
+                        <state isChildrenLocked="true" />
+                      </Contributed>
+                      <Set type="NoAction" payload="0.92" tcpAsCog="true" />
+                      <Wait type="Sleep">
+                        <waitTime>0.5</waitTime>
+                      </Wait>
+                      <Waypoint type="Fixed" name="CYLINDER_REFERENCE_Salir_3" kinematicsFlags="3">
+                        <motionParameters />
+                        <position joints="3.210106611251831, -1.336862866078512, 1.5819954872131348, -1.8278430143939417, -1.546218220387594, 1.635562539100647" pose="0.5674802178683294, 0.15466149992245093, 0.15231295173423248, -0.006096492881740091, 3.1310857525030147, 0.0396367444149853" />
+                        <poseInFeatureCoordinates pose="0.5674802178683294, 0.15466149992245093, 0.15231295173423248, -0.006096492881740452, 3.131085752503004, 0.03963674441498519" />
+                        <outputFlangePose pose="0.5657054550857055, 0.15025349719335435, 0.32624805379533367, -0.006096492881740452, 3.131085752503004, 0.03963674441498519" />
+                      </Waypoint>
+                    </children>
+                  </actionSequence>
+                  <children>
+                    <Pattern reference="../../pattern" />
+                    <AnchoredSequence reference="../../actionSequence" />
+                  </children>
+                </Pallet>
+                <Move motionType="MoveJ" speed="1.0471975511965976" acceleration="1.3962634015954636" useActiveTCP="true">
+                  <children>
+                    <Waypoint type="Fixed" name="CYLINDER_REFERENCE_Punto_de_paso_9" kinematicsFlags="3">
+                      <motionParameters />
+                      <position joints="2.4772486686706543, -1.5119765440570276, 1.6614856719970703, -1.712616268788473, -1.5447567144977015, 0.9025106430053711" pose="0.46942874633717285, -0.22049406758523776, 0.1980639820184465, -0.006014554297601241, 3.131287459041377, 0.03949136563828325" />
+                      <poseInFeatureCoordinates pose="0.46942874633717285, -0.22049406758523776, 0.1980639820184465, -0.00601455429760081, 3.1312874590413657, 0.039491365638283135" />
+                      <outputFlangePose pose="0.4676885773202936, -0.2248855293025364, 0.37199985202741903, -0.00601455429760081, 3.1312874590413657, 0.039491365638283135" />
+                    </Waypoint>
+                  </children>
+                </Move>
+              </children>
+            </If>
+            <If type="If" checkContinuously="false">
+              <expression>
+                <ExpressionChar character="v" />
+                <ExpressionChar character="i" />
+                <ExpressionChar character="s" />
+                <ExpressionChar character="i" />
+                <ExpressionChar character="o" />
+                <ExpressionChar character="n" />
+                <ExpressionChar character="_" />
+                <ExpressionChar character="c" />
+                <ExpressionChar character="l" />
+                <ExpressionChar character="a" />
+                <ExpressionChar character="s" />
+                <ExpressionChar character="s" />
+                <ExpressionChar character=" " />
+                <ExpressionChar character="=" />
+                <ExpressionChar character="=" />
+                <ExpressionChar character=" " />
+                <ExpressionChar character="2" />
+              </expression>
+              <children>
+                <Comment comment="CUBE: reteach pickup height, gripping, destination pallet and clear positions for this shape." />
+                <Contributed strategyClass="com.robotiq.urcap.gripper.GripperNode" strategyProgramNodeType="Gripper" strategyURCapDeveloper="Robotiq Inc." strategyURCapName="Robotiq_Grippers">
+                  <dataModel>
+                    <data key="position" value="0.0" />
+                    <data key="force" value="100.0" />
+                    <data key="speed" value="100.0" />
+                    <data key="positionInDouble" value="0.0" />
+                    <data key="forceInDouble" value="100.0" />
+                    <data key="speedInDouble" value="100.0" />
+                    <data key="slaveIds" value="[9]" />
+                    <data key="blocking" value="true" />
+                  </dataModel>
+                  <state isChildrenLocked="true" />
+                </Contributed>
+                <Move motionType="MoveJ" speed="1.0471975511965976" acceleration="1.3962634015954636" useActiveTCP="true">
+                  <children>
+                    <Waypoint type="Fixed" name="CUBE_REFERENCE_Punto_de_paso_3" kinematicsFlags="3">
+                      <motionParameters />
+                      <position joints="1.3792614936828613, -1.2451031843768519, 1.2215752601623535, -1.5527899901019495, -1.544217888508932, 1.3932065963745117" pose="-0.004983795435147377, -0.634850671168688, 0.2453614178398264, 2.218933385212516, 2.188364492206653, 0.016317964644769815" />
+                      <poseInFeatureCoordinates pose="-0.004983795435147377, -0.634850671168688, 0.2453614178398264, 2.2189333852125257, 2.188364492206663, 0.016317964644771584" />
+                      <outputFlangePose pose="-0.009340509510611071, -0.6330275504286473, 0.4192973119883083, 2.2189333852125257, 2.188364492206663, 0.016317964644771584" />
+                    </Waypoint>
+                  </children>
+                </Move>
+                <Move motionType="MoveL" speed="0.25" acceleration="1.2" useActiveTCP="true">
+                  <feature class="GeomFeatureReference" referencedName="Joint_0_name" />
+                  <children>
+                    <Waypoint type="Fixed" name="CUBE_REFERENCE_Punto_de_paso_1" kinematicsFlags="3">
+                      <motionParameters />
+                      <position joints="1.390720248222351, -1.186645809804098, 1.5344877243041992, -1.9244607130633753, -1.5442655722247522, 1.4046287536621094" pose="0.0022813773435426555, -0.6348505837156081, 0.09382324883991089, 2.2188801770504023, 2.1884005603071492, 0.016336928912434143" />
+                      <poseInFeatureCoordinates pose="0.0022813773435426555, -0.6348505837156081, 0.09382324883991089, 2.218880177050408, 2.188400560307155, 0.016336928912434486" />
+                      <outputFlangePose pose="-0.0020784074438218387, -0.6330275000465996, 0.26775906643520564, 2.218880177050408, 2.188400560307155, 0.016336928912434486" />
+                    </Waypoint>
+                  </children>
+                </Move>
+                <Contributed strategyClass="com.robotiq.urcap.gripper.GripperNode" strategyProgramNodeType="Gripper" strategyURCapDeveloper="Robotiq Inc." strategyURCapName="Robotiq_Grippers">
+                  <dataModel>
+                    <data key="position" value="100.0" />
+                    <data key="force" value="60.0" />
+                    <data key="speed" value="0.0" />
+                    <data key="positionInDouble" value="100.0" />
+                    <data key="forceInDouble" value="60.0" />
+                    <data key="speedInDouble" value="0.0" />
+                    <data key="slaveIds" value="[9]" />
+                    <data key="blocking" value="true" />
+                  </dataModel>
+                  <state isChildrenLocked="true" />
+                </Contributed>
+                <Move motionType="MoveL" speed="0.25" acceleration="1.2" useActiveTCP="true">
+                  <feature class="GeomFeatureReference" referencedName="Joint_0_name" />
+                  <children>
+                    <Waypoint type="Fixed" name="CUBE_REFERENCE_Punto_de_paso_6" kinematicsFlags="3">
+                      <motionParameters />
+                      <position joints="1.3792375326156616, -1.2451508680926722, 1.2215752601623535, -1.552850071583883, -1.5441578070269983, 1.3932305574417114" pose="-0.0049854012539434145, -0.6348612476654505, 0.24539736386392721, 2.2189057271472543, 2.188235842237844, 0.0162318119466092" />
+                      <poseInFeatureCoordinates pose="-0.0049854012539434145, -0.6348612476654505, 0.24539736386392721, 2.218905727147251, 2.1882358422378405, 0.01623181194661591" />
+                      <outputFlangePose pose="-0.009348762563313493, -0.6330176330381899, 0.4193328753708936, 2.218905727147251, 2.1882358422378405, 0.01623181194661591" />
+                    </Waypoint>
+                  </children>
+                </Move>
+                <Move motionType="MoveJ" speed="1.0471975511965976" acceleration="1.3962634015954636" useActiveTCP="true">
+                  <children>
+                    <Waypoint type="Fixed" name="CUBE_REFERENCE_Punto_de_paso_7" kinematicsFlags="3">
+                      <motionParameters />
+                      <position joints="2.8415980339050293, -1.4036710898028772, 1.4211440086364746, -1.5904911200152796, -1.5436065832721155, 1.2668311595916748" pose="0.5674956284104471, -0.05399725700565423, 0.24538975957493028, -0.006263447627129605, 3.131128411057061, 0.03960914083098965" />
+                      <poseInFeatureCoordinates pose="0.5674956284104471, -0.05399725700565423, 0.24538975957493028, -0.0062634476271298195, 3.131128411057061, 0.03960914083098966" />
+                      <outputFlangePose pose="0.5657285116360555, -0.058402213631643565, 0.4193250166547668, -0.0062634476271298195, 3.131128411057061, 0.03960914083098966" />
+                    </Waypoint>
+                  </children>
+                </Move>
+                <Pallet>
+                  <pattern dimensionality="Box" firstAxisCount="3" secondAxisCount="2" thirdAxisCount="2" motionType="MoveL" speed="0.25" acceleration="1.2" useActiveTCP="true">
+                    <counterVariable name="cont_3" prefersPersistentValue="false">
+                      <initializeExpression>
+                        <ExpressionChar character="0" />
+                      </initializeExpression>
+                    </counterVariable>
+                    <patternPoseVariable name="pose_3" prefersPersistentValue="false">
+                      <initializeExpression />
+                    </patternPoseVariable>
+                    <feature class="GeomFeatureReference" referencedName="Joint_0_name" />
+                    <children>
+                      <Waypoint type="Fixed" name="CUBE_REFERENCE_Esquina1_2" kinematicsFlags="3">
+                        <motionParameters />
+                        <position joints="3.192996025085449, -0.7955716292010706, 1.138380527496338, -1.9248436133014124, -1.5460384527789515, 1.6184449195861816" pose="0.7574537820699964, 0.15461755712088196, 0.005731016151258234, -0.00609657689336091, 3.1313383556234093, 0.039588255529352745" />
+                        <poseInFeatureCoordinates pose="0.7574537820699964, 0.15461755712088196, 0.005731016151258234, -0.006096576893361334, 3.131338355623387, 0.03958825552935242" />
+                        <outputFlangePose pose="0.7557228439846757, 0.15021537559971834, 0.1796667072879525, -0.006096576893361334, 3.131338355623387, 0.03958825552935242" />
+                      </Waypoint>
+                      <Waypoint type="Fixed" name="CUBE_REFERENCE_Esquina2_2" kinematicsFlags="3">
+                        <motionParameters />
+                        <position joints="2.825104236602783, -0.8036816755877894, 1.1502723693847656, -1.9193227926837366, -1.5435588995562952, 1.2507007122039795" pose="0.7574916638142584, -0.1258768062285422, 0.005857519520291676, -0.005688303076922408, 3.1309757121132145, 0.03955232911095843" />
+                        <poseInFeatureCoordinates pose="0.7574916638142584, -0.1258768062285422, 0.005857519520291676, -0.00568830307692261, 3.1309757121132145, 0.03955232911095841" />
+                        <outputFlangePose pose="0.7556968470876888, -0.13027538855155515, 0.17979265428743899, -0.00568830307692261, 3.1309757121132145, 0.03955232911095841" />
+                      </Waypoint>
+                      <Waypoint type="Fixed" name="CUBE_REFERENCE_Esquina3_2" kinematicsFlags="3">
+                        <motionParameters />
+                        <position joints="2.852973699569702, -0.597450081502096, 0.767547607421875, -1.7429693380938929, -1.5435469786273401, 1.2776325941085815" pose="0.8317430966481256, -0.12580841114680763, 0.005829509205152461, -0.007160338788195467, 3.1315265422807346, 0.03994416308442988" />
+                        <poseInFeatureCoordinates pose="0.8317430966481256, -0.12580841114680763, 0.005829509205152461, -0.007160338788195617, 3.1315265422807346, 0.039944163084429926" />
+                        <outputFlangePose pose="0.8300476611984978, -0.13025037044894802, 0.17976453873110582, -0.007160338788195617, 3.1315265422807346, 0.039944163084429926" />
+                      </Waypoint>
+                      <Waypoint type="Fixed" name="CUBE_REFERENCE_Esquina4_2" kinematicsFlags="3">
+                        <motionParameters />
+                        <position joints="3.190742015838623, -0.5867527166949671, 0.7490091323852539, -1.7446344534503382, -1.5461466948138636, 1.6160271167755127" pose="0.8319391801105738, 0.1565289028054177, 0.005989460838711269, -0.006357874558818689, 3.130933086022148, 0.03940253366037798" />
+                        <poseInFeatureCoordinates pose="0.8319391801105738, 0.1565289028054177, 0.005989460838711269, -0.006357874558818373, 3.130933086022148, 0.03940253366037792" />
+                        <outputFlangePose pose="0.8301377496097774, 0.15214650555989304, 0.1799249357785096, -0.006357874558818373, 3.130933086022148, 0.03940253366037792" />
+                      </Waypoint>
+                      <Waypoint type="Fixed" name="CUBE_REFERENCE_Esquina5_2" kinematicsFlags="3">
+                        <motionParameters />
+                        <position joints="3.1928043365478516, -0.8262260595904749, 1.087986946105957, -1.8442395369159144, -1.5461586157428187, 1.618432879447937" pose="0.7576159535703009, 0.15444832418425353, 0.04508894519120757, -0.005821976001198541, 3.1308889916076055, 0.03942740020590309" />
+                        <poseInFeatureCoordinates pose="0.7576159535703009, 0.15444832418425353, 0.04508894519120757, -0.005821976001198043, 3.130888991607595, 0.039427400205903025" />
+                        <outputFlangePose pose="0.7558059809055572, 0.1500633961784042, 0.21902426766866295, -0.005821976001198043, 3.130888991607595, 0.039427400205903025" />
+                      </Waypoint>
+                      <Waypoint type="Fixed" name="CUBE_REFERENCE_Esquina6_2" kinematicsFlags="3">
+                        <motionParameters />
+                        <position joints="2.825200319290161, -0.8346231619464319, 1.1000456809997559, -1.8379634062396448, -1.54352313676943, 1.2507367134094238" pose="0.7574430275191568, -0.12577450110331873, 0.04516948076039001, -0.005778645966655003, 3.131145737676816, 0.03970240185928713" />
+                        <poseInFeatureCoordinates pose="0.7574430275191568, -0.12577450110331873, 0.04516948076039001, -0.005778645966654545, 3.131145737676816, 0.03970240185928714" />
+                        <outputFlangePose pose="0.7556783059160569, -0.13018951563732076, 0.21910450714762492, -0.005778645966654545, 3.131145737676816, 0.03970240185928714" />
+                      </Waypoint>
+                      <Waypoint type="Fixed" name="CUBE_REFERENCE_Esquina7_2" kinematicsFlags="3">
+                        <motionParameters />
+                        <position joints="2.852961778640747, -0.6148923079120081, 0.6999130249023438, -1.6578500906573694, -1.5435469786273401, 1.2787704467773438" pose="0.8317510460533852, -0.12582113196370007, 0.0450078807172227, -0.00535925258441192, 3.1315848064555354, 0.03997251863631863" />
+                        <poseInFeatureCoordinates pose="0.8317510460533852, -0.12582113196370007, 0.0450078807172227, -0.005359252584412131, 3.1315848064555127, 0.039972518636318365" />
+                        <outputFlangePose pose="0.8300626338535343, -0.13026517213685504, 0.21894292540685037, -0.005359252584412131, 3.1315848064555127, 0.039972518636318365" />
+                      </Waypoint>
+                      <Waypoint type="Fixed" name="CUBE_REFERENCE_Esquina8_2" kinematicsFlags="3">
+                        <motionParameters />
+                        <position joints="3.1906464099884033, -0.603487793599264, 0.6807408332824707, -1.6593955198871058, -1.54608661333193, 1.616015076637268" pose="0.8318883312292512, 0.15646154575255128, 0.04495024458881555, -0.006223512297969529, 3.1311691424662915, 0.03948121941613682" />
+                        <poseInFeatureCoordinates pose="0.8318883312292512, 0.15646154575255128, 0.04495024458881555, -0.006223512297969733, 3.131169142466313, 0.03948121941613705" />
+                        <outputFlangePose pose="0.8301279197183999, 0.1520708914932874, 0.21888593128504263, -0.006223512297969733, 3.131169142466313, 0.03948121941613705" />
+                      </Waypoint>
+                    </children>
+                  </pattern>
+                  <actionSequence name="SecuenciaPalé" motionType="MoveL" speed="0.25" acceleration="1.2" useActiveTCP="true">
+                    <anchorWaypoint type="Fixed" name="CUBE_REFERENCE_PuntoDePatrón_2" kinematicsFlags="3">
+                      <motionParameters />
+                      <position joints="3.193079948425293, -0.7957037130938929, 1.138512134552002, -1.92503530183901, -1.5461104551898401, 1.6185647249221802" pose="0.7574507383068799, 0.15466316354350226, 0.005788766889687408, -0.0060431079313838796, 3.1311467721576096, 0.03948974769580263" />
+                      <poseInFeatureCoordinates pose="0.7574507383068799, 0.15466316354350226, 0.005788766889687408, -0.006043107931383623, 3.13114677215762, 0.039489747695802706" />
+                      <outputFlangePose pose="0.755686141478061, 0.15027162441271713, 0.17972438883670117, -0.006043107931383623, 3.13114677215762, 0.039489747695802706" />
+                    </anchorWaypoint>
+                    <feature class="GeomFeatureReference" referencedName="Joint_0_name" />
+                    <children>
+                      <Waypoint type="Fixed" name="CUBE_REFERENCE_Acercar_2" kinematicsFlags="3">
+                        <motionParameters />
+                        <position joints="3.1930320262908936, -0.8430803457843226, 1.046501636505127, -1.785705868397848, -1.5461104551898401, 1.618432879447937" pose="0.757496438799957, 0.15462883605415753, 0.07214412968039591, -0.00617549290963571, 3.131086591061233, 0.039492030587168735" />
+                        <poseInFeatureCoordinates pose="0.757496438799957, 0.15462883605415753, 0.07214412968039591, -0.006175492909635339, 3.1310865910612544, 0.039492030587168984" />
+                        <outputFlangePose pose="0.7557216091836944, 0.15023686549371337, 0.2460796366202655, -0.006175492909635339, 3.1310865910612544, 0.039492030587168984" />
+                      </Waypoint>
+                      <Waypoint reference="../../anchorWaypoint" />
+                      <Contributed strategyClass="com.robotiq.urcap.gripper.GripperNode" strategyProgramNodeType="Gripper" strategyURCapDeveloper="Robotiq Inc." strategyURCapName="Robotiq_Grippers">
+                        <dataModel>
+                          <data key="position" value="46.27450980392157" />
+                          <data key="force" value="0.0" />
+                          <data key="speed" value="0.0" />
+                          <data key="positionInDouble" value="46.27450980392157" />
+                          <data key="forceInDouble" value="0.0" />
+                          <data key="speedInDouble" value="0.0" />
+                          <data key="slaveIds" value="[9]" />
+                          <data key="blocking" value="true" />
+                        </dataModel>
+                        <state isChildrenLocked="true" />
+                      </Contributed>
+                      <Set type="NoAction" payload="0.92" tcpAsCog="true" />
+                      <Wait type="Sleep">
+                        <waitTime>0.5</waitTime>
+                      </Wait>
+                      <Waypoint type="Fixed" name="CUBE_REFERENCE_Salir_2" kinematicsFlags="3">
+                        <motionParameters />
+                        <position joints="3.1930079460144043, -0.8377855459796351, 1.061448574066162, -1.8056963125811976, -1.5461824576007288, 1.618492841720581" pose="0.7574308055292409, 0.15458855312723221, 0.06285855546539276, -0.006038912122477081, 3.131336344477635, 0.039363364445480616" />
+                        <poseInFeatureCoordinates pose="0.7574308055292409, 0.15458855312723221, 0.06285855546539276, -0.006038912122476855, 3.131336344477613, 0.039363364445480296" />
+                        <outputFlangePose pose="0.7556988741249422, 0.15021137950492433, 0.23679486784636447, -0.006038912122476855, 3.131336344477613, 0.039363364445480296" />
+                      </Waypoint>
+                    </children>
+                  </actionSequence>
+                  <children>
+                    <Pattern reference="../../pattern" />
+                    <AnchoredSequence reference="../../actionSequence" />
+                  </children>
+                </Pallet>
+                <Move motionType="MoveJ" speed="1.0471975511965976" acceleration="1.3962634015954636" useActiveTCP="true">
+                  <children>
+                    <Waypoint type="Fixed" name="CUBE_REFERENCE_Punto_de_paso_9" kinematicsFlags="3">
+                      <motionParameters />
+                      <position joints="2.4772486686706543, -1.5119765440570276, 1.6614856719970703, -1.712616268788473, -1.5447567144977015, 0.9025106430053711" pose="0.46942874633717285, -0.22049406758523776, 0.1980639820184465, -0.006014554297601241, 3.131287459041377, 0.03949136563828325" />
+                      <poseInFeatureCoordinates pose="0.46942874633717285, -0.22049406758523776, 0.1980639820184465, -0.00601455429760081, 3.1312874590413657, 0.039491365638283135" />
+                      <outputFlangePose pose="0.4676885773202936, -0.2248855293025364, 0.37199985202741903, -0.00601455429760081, 3.1312874590413657, 0.039491365638283135" />
+                    </Waypoint>
+                  </children>
+                </Move>
+              </children>
+            </If>
+            <If type="If" checkContinuously="false">
+              <expression>
+                <ExpressionChar character="v" />
+                <ExpressionChar character="i" />
+                <ExpressionChar character="s" />
+                <ExpressionChar character="i" />
+                <ExpressionChar character="o" />
+                <ExpressionChar character="n" />
+                <ExpressionChar character="_" />
+                <ExpressionChar character="c" />
+                <ExpressionChar character="l" />
+                <ExpressionChar character="a" />
+                <ExpressionChar character="s" />
+                <ExpressionChar character="s" />
+                <ExpressionChar character=" " />
+                <ExpressionChar character="!" />
+                <ExpressionChar character="=" />
+                <ExpressionChar character=" " />
+                <ExpressionChar character="1" />
+                <ExpressionChar character=" " />
+                <ExpressionChar character="a" />
+                <ExpressionChar character="n" />
+                <ExpressionChar character="d" />
+                <ExpressionChar character=" " />
+                <ExpressionChar character="v" />
+                <ExpressionChar character="i" />
+                <ExpressionChar character="s" />
+                <ExpressionChar character="i" />
+                <ExpressionChar character="o" />
+                <ExpressionChar character="n" />
+                <ExpressionChar character="_" />
+                <ExpressionChar character="c" />
+                <ExpressionChar character="l" />
+                <ExpressionChar character="a" />
+                <ExpressionChar character="s" />
+                <ExpressionChar character="s" />
+                <ExpressionChar character=" " />
+                <ExpressionChar character="!" />
+                <ExpressionChar character="=" />
+                <ExpressionChar character=" " />
+                <ExpressionChar character="2" />
+              </expression>
+              <children>
+                <Script type="Line">
+                  <expression>
+                    <ExpressionChar character="v" />
+                    <ExpressionChar character="i" />
+                    <ExpressionChar character="s" />
+                    <ExpressionChar character="i" />
+                    <ExpressionChar character="o" />
+                    <ExpressionChar character="n" />
+                    <ExpressionChar character="_" />
+                    <ExpressionChar character="h" />
+                    <ExpressionChar character="o" />
+                    <ExpressionChar character="l" />
+                    <ExpressionChar character="d" />
+                    <ExpressionChar character="(" />
+                    <ExpressionChar character="&quot;" />
+                    <ExpressionChar character="I" />
+                    <ExpressionChar character="n" />
+                    <ExpressionChar character="v" />
+                    <ExpressionChar character="a" />
+                    <ExpressionChar character="l" />
+                    <ExpressionChar character="i" />
+                    <ExpressionChar character="d" />
+                    <ExpressionChar character=" " />
+                    <ExpressionChar character="r" />
+                    <ExpressionChar character="o" />
+                    <ExpressionChar character="u" />
+                    <ExpressionChar character="t" />
+                    <ExpressionChar character="e" />
+                    <ExpressionChar character=";" />
+                    <ExpressionChar character=" " />
+                    <ExpressionChar character="n" />
+                    <ExpressionChar character="o" />
+                    <ExpressionChar character=" " />
+                    <ExpressionChar character="p" />
+                    <ExpressionChar character="a" />
+                    <ExpressionChar character="l" />
+                    <ExpressionChar character="l" />
+                    <ExpressionChar character="e" />
+                    <ExpressionChar character="t" />
+                    <ExpressionChar character=" " />
+                    <ExpressionChar character="s" />
+                    <ExpressionChar character="e" />
+                    <ExpressionChar character="l" />
+                    <ExpressionChar character="e" />
+                    <ExpressionChar character="c" />
+                    <ExpressionChar character="t" />
+                    <ExpressionChar character="e" />
+                    <ExpressionChar character="d" />
+                    <ExpressionChar character="." />
+                    <ExpressionChar character="&quot;" />
+                    <ExpressionChar character=")" />
+                  </expression>
+                </Script>
+              </children>
+            </If>
+            <Move motionType="MoveJ" speed="1.0471975511965976" acceleration="1.3962634015954636" useActiveTCP="true">
+              <children>
+                <Waypoint type="Fixed" name="CLEAR_REFERENCE_Punto_de_paso_8" kinematicsFlags="4">
+                  <motionParameters />
+                  <position joints="-3.5587941304981996E-5, -1.570796314870016, 4.8160552978515625E-5, -1.5707481543170374, 8.388957940042019E-5, 1.1984225238848012E-5" pose="-1.9524486593334143E-5, -0.3654499988023553, 1.0010590011021354, 6.667148664542732E-5, 2.22136314732644, -2.2213631590130225" />
+                  <poseInFeatureCoordinates pose="-1.9524486593334143E-5, -0.3654499988023553, 1.0010590011021354, 6.667148527887021E-5, 2.221363147327858, -2.2213631590144405" />
+                  <outputFlangePose pose="-2.7928971445653033E-5, -0.19144999900533052, 1.0010589997314967, 6.667148527887021E-5, 2.221363147327858, -2.2213631590144405" />
+                </Waypoint>
+              </children>
+            </Move>
+            <Script type="Line">
+              <expression>
+                <ExpressionChar character="v" />
+                <ExpressionChar character="i" />
+                <ExpressionChar character="s" />
+                <ExpressionChar character="i" />
+                <ExpressionChar character="o" />
+                <ExpressionChar character="n" />
+                <ExpressionChar character="_" />
+                <ExpressionChar character="c" />
+                <ExpressionChar character="o" />
+                <ExpressionChar character="m" />
+                <ExpressionChar character="p" />
+                <ExpressionChar character="l" />
+                <ExpressionChar character="e" />
+                <ExpressionChar character="t" />
+                <ExpressionChar character="e" />
+                <ExpressionChar character="_" />
+                <ExpressionChar character="c" />
+                <ExpressionChar character="y" />
+                <ExpressionChar character="c" />
+                <ExpressionChar character="l" />
+                <ExpressionChar character="e" />
+                <ExpressionChar character="(" />
+                <ExpressionChar character=")" />
+              </expression>
+            </Script>
+          </children>
+        </Loop>
+        <Script type="Line">
+          <expression>
+            <ExpressionChar character="v" />
+            <ExpressionChar character="i" />
+            <ExpressionChar character="s" />
+            <ExpressionChar character="i" />
+            <ExpressionChar character="o" />
+            <ExpressionChar character="n" />
+            <ExpressionChar character="_" />
+            <ExpressionChar character="f" />
+            <ExpressionChar character="i" />
+            <ExpressionChar character="n" />
+            <ExpressionChar character="i" />
+            <ExpressionChar character="s" />
+            <ExpressionChar character="h" />
+            <ExpressionChar character="(" />
+            <ExpressionChar character=")" />
+          </expression>
+        </Script>
+      </children>
+    </MainProgram>
+  </children>
+</URProgram>

@@ -1,0 +1,36 @@
+{
+  "label": "cube",
+  "camera": {
+    "index": 0,
+    "backend": "DSHOW",
+    "width": 1280,
+    "height": 720,
+    "fps": 30,
+    "warmup_frames": 10,
+    "timeout_s": 0.9,
+    "startup_timeout_s": 15.0,
+    "confirmed": true
+  },
+  "segmentation": {
+    "roi": null,
+    "mode": "hsv_or_dark",
+    "hsv_low": [
+      0,
+      84,
+      68
+    ],
+    "hsv_high": [
+      179,
+      255,
+      255
+    ],
+    "background": "assets/background.png",
+    "background_threshold": 1,
+    "morph_kernel": 3,
+    "min_area_fraction": 0.003,
+    "max_area_fraction": 0.8,
+    "border_margin_px": 3,
+    "dark_value_max": 50,
+    "fill_holes": true
+  }
+}

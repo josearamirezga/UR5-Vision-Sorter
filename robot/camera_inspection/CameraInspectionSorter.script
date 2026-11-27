@@ -1,0 +1,3086 @@
+def CameraInspectionSorter():
+  set_safety_mode_transition_hardness(1)
+  step_count_c418b0b9_6abb_4db2_a1b6_2c84efbe0265 = 0.0
+  thread Step_Counter_Thread_150d50c9_4c40_45e4_af00_3f20b302c69d():
+    while (True):
+      step_count_c418b0b9_6abb_4db2_a1b6_2c84efbe0265 = step_count_c418b0b9_6abb_4db2_a1b6_2c84efbe0265 + 1.0
+      sync()
+    end
+  end
+  run Step_Counter_Thread_150d50c9_4c40_45e4_af00_3f20b302c69d()
+  set_standard_analog_input_domain(0, 1)
+  set_standard_analog_input_domain(1, 1)
+  set_tool_analog_input_domain(0, 1)
+  set_tool_analog_input_domain(1, 1)
+  set_analog_outputdomain(0, 0)
+  set_analog_outputdomain(1, 0)
+  set_input_actions_to_default()
+  set_gravity([0.0, 0.0, 9.82])
+  set_tool_voltage(0)
+  set_tcp(p[0.0,0.0,0.174,0.0,0.0,0.0])
+  set_payload(0.92, [0.0, 0.0, 0.058])
+  global v6=5
+  global v5=6
+  global v4=5
+  global v3=6
+  global v2=6
+  global v1=5
+  global i_var_1__TIMER=0
+  global c10=1
+  global c9=2
+  global c8=2
+  global c7=3
+  global c6=3
+  global c5=3
+  global c4=1
+  global c3=2
+  global c2=2
+  global c1=1
+  global v10=5
+  global v9=7
+  global v8=7
+  global v7=5
+  # begin: URCap Installation Node
+  #   Source: External Control, 1.0.5, FZI Research Center for Information Technology
+  #   Type: External Control
+  # end: URCap Installation Node
+  # begin: URCap Installation Node
+  #   Source: Robotiq_Grippers, 1.3.1, Robotiq Inc.
+  #   Type: Gripper
+
+  ###########################################
+  #######Gripper URCap preamble start########
+  #######Version null########
+
+  #aliases for the gripper variable names
+  ACT = 1
+  GTO = 2
+  ATR = 3
+  ARD = 4
+  FOR = 5
+  SPE = 6
+  OBJ = 7
+  STA = 8
+  FLT = 9
+  POS = 10
+  PRE = 11
+  LBP = 12
+  LRD = 13
+  LBL = 14
+  LGN = 15
+
+  def rq_init_connection(gripper_sid=9, gripper_socket="1"):
+  	socket_open("127.0.0.1",63352, gripper_socket)
+  	socket_set_var("SID", gripper_sid,  gripper_socket)
+  	ack = socket_read_byte_list(3, gripper_socket)
+  end
+
+  def rq_set_sid(gripper_sid=9, gripper_socket="1"):
+          socket_set_var("SID", gripper_sid,  gripper_socket)
+          sync()
+          return is_ack(socket_read_byte_list(3, gripper_socket))
+  end
+
+  def rq_activate(gripper_socket="1"):
+  	rq_gripper_act = 0
+
+      if (not rq_is_gripper_activated(gripper_socket)):
+         rq_reset(gripper_socket)
+
+         while(socket_get_var("ACT",gripper_socket) == 1):
+            sleep(0.1)
+            rq_reset(gripper_socket)
+         end
+      end
+
+  	rq_set_var(ACT,1, gripper_socket)
+  end
+
+  def rq_activate_and_wait(gripper_socket="1"):
+  	rq_activate(gripper_socket)
+
+  	while(not rq_is_gripper_activated(gripper_socket)):
+  		# wait for activation completed
+  	end
+  end
+
+  def rq_stop(gripper_socket="1"):
+  	rq_set_var(GTO,0, gripper_socket)
+  end
+
+  def rq_reset(gripper_socket="1"):
+  	rq_gripper_act = 0
+  	rq_obj_detect = 0
+  	rq_mov_complete = 0
+
+  	rq_set_var(ACT,0, gripper_socket)
+  	rq_set_var(ATR,0, gripper_socket)
+  end
+
+  def rq_auto_release_open_and_wait(gripper_socket="1"):
+  	rq_set_var(ARD,0, gripper_socket)
+  	rq_set_var(ACT,1, gripper_socket)
+  	rq_set_var(ATR,1, gripper_socket)
+
+  	gFLT = rq_get_var(FLT, 2, gripper_socket)
+
+  	while(not is_FLT_autorelease_completed(gFLT)):
+  		gFLT = rq_get_var(FLT, 2, gripper_socket)
+  	end
+  end
+
+  def rq_auto_release_close_and_wait(gripper_socket="1"):
+  	rq_set_var(ARD,1, gripper_socket)
+  	rq_set_var(ACT,1, gripper_socket)
+  	rq_set_var(ATR,1, gripper_socket)
+
+  	gFLT = rq_get_var(FLT, 2, gripper_socket)
+
+  	while(not is_FLT_autorelease_completed(gFLT)):
+  		gFLT = rq_get_var(FLT, 2, gripper_socket)
+  	end
+  end
+
+  def rq_set_force(force, gripper_socket="1"):
+  	rq_set_var(FOR,force, gripper_socket)
+  end
+
+  def rq_set_speed(speed, gripper_socket="1"):
+  	rq_set_var(SPE,speed, gripper_socket)
+  end
+
+  def rq_open(gripper_socket="1"):
+  	rq_move(0, gripper_socket)
+  end
+
+  def rq_close(gripper_socket="1"):
+  	rq_move(255, gripper_socket)
+  end
+
+  def rq_open_and_wait(gripper_socket="1"):
+  	rq_move_and_wait(0, gripper_socket)
+  end
+
+  def rq_close_and_wait(gripper_socket="1"):
+  	rq_move_and_wait(255, gripper_socket)
+  end
+
+  def rq_move(pos, gripper_socket="1"):
+  	rq_mov_complete = 0
+  	rq_obj_detect = 0
+
+  	rq_set_pos(pos, gripper_socket)
+  	rq_go_to(gripper_socket)
+  end
+
+  def rq_move_and_wait(pos, gripper_socket="1"):
+  	rq_move(pos, gripper_socket)
+
+  	while (not rq_is_motion_complete(gripper_socket)):
+  		# wait for motion completed
+  		sleep(0.01)
+  		sync()
+  	end
+
+  	# following code used for compatibility with previous versions
+  	rq_is_object_detected(gripper_socket)
+
+  	if (rq_obj_detect != 1):
+  		rq_mov_complete = 1
+  	end
+  end
+
+  def rq_wait_for_pos(pos, gripper_socket="1"):
+  	gPRE = rq_get_var(PRE, 3, gripper_socket)
+  	pre = (gPRE[1] - 48)*100 + (gPRE[2] -48)*10 + gPRE[3] - 48
+
+  	while (pre != pos):
+          rq_set_var(POS, pos, gripper_socket)
+  		gPRE = rq_get_var(PRE, 3, gripper_socket)
+  		pre = (gPRE[1] - 48)*100 + (gPRE[2] -48)*10 + gPRE[3] - 48
+  		sync()
+  	end
+
+      # Wait for the gripper motion to complete
+      while (not rq_is_motion_complete(gripper_socket)):
+  		# wait for motion completed
+  		sleep(0.01)
+  		sync()
+  	end
+
+  	# following code used for compatibility with previous versions
+  	rq_is_object_detected(gripper_socket)
+
+  	if (rq_obj_detect != 1):
+  		rq_mov_complete = 1
+  	end
+  end
+
+  def rq_wait(gripper_socket="1"):
+      # Wait for the gripper motion to complete
+      while (not rq_is_motion_complete(gripper_socket)):
+  		# wait for motion completed
+  		sleep(0.01)
+  		sync()
+  	end
+
+  	# following code used for compatibility with previous versions
+  	rq_is_object_detected(gripper_socket)
+
+  	if (rq_obj_detect != 1):
+  		rq_mov_complete = 1
+  	end
+  end
+
+  def rq_go_to(gripper_socket="1"):
+  	rq_set_var(GTO,1, gripper_socket)
+  end
+
+  # set the position
+  def rq_set_pos(pos, gripper_socket="1"):
+  	rq_set_var(POS, pos, gripper_socket)
+
+  	gPRE = rq_get_var(PRE, 3, gripper_socket)
+  	pre = (gPRE[1] - 48)*100 + (gPRE[2] -48)*10 + gPRE[3] - 48
+
+  	while (pre != pos):
+          rq_set_var(POS, pos, gripper_socket)
+  		gPRE = rq_get_var(PRE, 3, gripper_socket)
+  		pre = (gPRE[1] - 48)*100 + (gPRE[2] -48)*10 + gPRE[3] - 48
+  		sync()
+  	end
+  end
+
+  # set the position, speed and force
+  def rq_set_pos_spd_for(pos, speed, force, gripper_socket="1"):
+     rq_send_pos_spd_for(pos, speed, force, gripper_socket)
+
+     ack = socket_read_byte_list(3, gripper_socket)
+
+     while(is_not_ack(ack)):
+        rq_send_pos_spd_for(pos, speed, force, gripper_socket)
+     	  ack = socket_read_byte_list(3, gripper_socket)
+     end
+  end
+
+  # send the position, speed and force
+  def rq_send_pos_spd_for(pos, speed, force, gripper_socket="1"):
+
+     socket_send_string("SET POS", gripper_socket)
+     socket_send_byte(32, gripper_socket)
+     socket_send_string(pos, gripper_socket)
+     socket_send_byte(32, gripper_socket)
+     socket_send_string("SPE", gripper_socket)
+     socket_send_byte(32, gripper_socket)
+     socket_send_string(speed, gripper_socket)
+     socket_send_byte(32, gripper_socket)
+     socket_send_string("FOR", gripper_socket)
+     socket_send_byte(32, gripper_socket)
+     socket_send_string(force, gripper_socket)
+     socket_send_byte(10, gripper_socket)
+
+  end
+
+  def rq_is_motion_complete(gripper_socket="1"):
+  	rq_mov_complete = 0
+
+  	gOBJ = rq_get_var(OBJ, 1, gripper_socket)
+  	sleep(0.01)
+
+  	if (is_OBJ_gripper_at_position(gOBJ)):
+  		rq_mov_complete = 1
+  		return True
+  	end
+
+  	if (is_OBJ_object_detected(gOBJ)):
+  		rq_mov_complete = 1
+  		return True
+  	end
+
+  	return False
+
+  end
+
+  def rq_is_gripper_activated(gripper_socket="1"):
+  	gSTA = rq_get_var(STA, 1, gripper_socket)
+
+  	if(is_STA_gripper_activated(gSTA)):
+  		rq_gripper_act = 1
+  		return True
+  	else:
+  		rq_gripper_act = 0
+  		return False
+  	end
+  end
+
+  def rq_is_object_detected(gripper_socket="1"):
+  	gOBJ = rq_get_var(OBJ, 1, gripper_socket)
+
+  	if(is_OBJ_object_detected(gOBJ)):
+  		rq_obj_detect = 1
+  		return True
+  	else:
+  		rq_obj_detect = 0
+  		return False
+  	end
+  end
+
+  def rq_current_pos(gripper_socket="1"):
+  	rq_pos = socket_get_var("POS",gripper_socket)
+  	sync()
+      return rq_pos
+  end
+
+  def rq_motor_current(gripper_socket="1"):
+  	rq_current = socket_get_var("COU",gripper_socket)
+  	sync()
+      return rq_current * 10
+  end
+
+  def rq_print_gripper_fault_code(gripper_socket="1"):
+  	gFLT = rq_get_var(FLT, 2, gripper_socket)
+
+  	if(is_FLT_no_fault(gFLT)):
+  		textmsg("Gripper Fault : ", "No Fault (0x00)")
+  	elif (is_FLT_action_delayed(gFLT)):
+  		textmsg("Gripper Fault : ", "Priority Fault: Action delayed, initialization must be completed prior to action (0x05)")
+  	elif (is_FLT_not_activated(gFLT)):
+  		textmsg("Gripper Fault : ", "Priority Fault: The activation must be set prior to action (0x07)")
+  	elif (is_FLT_autorelease_in_progress(gFLT)):
+  		textmsg("Gripper Fault : ", "Minor Fault: Automatic release in progress (0x0B)")
+  	elif (is_FLT_overcurrent(gFLT)):
+  		textmsg("Gripper Fault : ", "Minor Fault: Overcurrent protection tiggered (0x0E)")
+  	elif (is_FLT_autorelease_completed(gFLT)):
+  		textmsg("Gripper Fault : ", "Major Fault: Automatic release completed (0x0F)")
+  	else:
+  		textmsg("Gripper Fault : ", "Unkwown Fault")
+  	end
+  end
+
+  def rq_print_gripper_num_cycles(gripper_socket="1"):
+  	socket_send_string("GET NCY",gripper_socket)
+  	sync()
+  	string_from_server = socket_read_string(gripper_socket)
+  	sync()
+
+  	if(string_from_server == "0"):
+  		textmsg("Gripper Cycle Number : ", "Number of cycles is unreachable.")
+  	else:
+  		textmsg("Gripper Cycle Number : ", string_from_server)
+  	end
+  end
+
+  def rq_print_gripper_driver_state(gripper_socket="1"):
+  	socket_send_string("GET DST",gripper_socket)
+  	sync()
+  	string_from_server = socket_read_string(gripper_socket)
+  	sync()
+
+  	if(string_from_server == "0"):
+  		textmsg("Gripper Driver State : ", "RQ_STATE_INIT")
+  	elif(string_from_server == "1"):
+  		textmsg("Gripper Driver State : ", "RQ_STATE_LISTEN")
+  	elif(string_from_server == "2"):
+  		textmsg("Gripper Driver State : ", "RQ_STATE_READ_INFO")
+  	elif(string_from_server == "3"):
+  		textmsg("Gripper Driver State : ", "RQ_STATE_ACTIVATION")
+  	else:
+  		textmsg("Gripper Driver State : ", "RQ_STATE_RUN")
+  	end
+  end
+
+  def rq_print_gripper_serial_number(gripper_socket="1"):
+  	socket_send_string("GET SNU",gripper_socket)
+  	sync()
+  	string_from_server = socket_read_string(gripper_socket)
+  	sync()
+  	textmsg("Gripper Serial Number : ", string_from_server)
+  end
+
+  def rq_print_gripper_firmware_version(gripper_socket="1"):
+  	socket_send_string("GET FWV",gripper_socket)
+  	sync()
+  	string_from_server = socket_read_string(gripper_socket)
+  	sync()
+  	textmsg("Gripper Firmware Version : ", string_from_server)
+  end
+
+  def rq_print_gripper_driver_version(gripper_socket="1"):
+  	socket_send_string("GET VER",gripper_socket)
+  	sync()
+  	string_from_server = socket_read_string(gripper_socket)
+  	sync()
+  	textmsg("Gripper Driver Version : ", string_from_server)
+  end
+
+  def rq_print_gripper_probleme_connection(gripper_socket="1"):
+  	socket_send_string("GET PCO",gripper_socket)
+  	sync()
+  	string_from_server = socket_read_string(gripper_socket)
+  	sync()
+  	if (string_from_server == "0"):
+  		textmsg("Gripper Connection State : ", "No connection problem detected")
+  	else:
+  		textmsg("Gripper Connection State : ", "Connection problem detected")
+  	end
+  end
+
+  # Returns True if list_of_bytes is [3, 'a', 'c', 'k']
+  def is_ack(list_of_bytes):
+
+  	# list length is not 3
+  	if (list_of_bytes[0] != 3):
+  		return False
+  	end
+
+  	# first byte not is 'a'?
+  	if (list_of_bytes[1] != 97):
+  		return False
+  	end
+
+  	# first byte not is 'c'?
+  	if (list_of_bytes[2] != 99):
+  		return False
+  	end
+
+  	# first byte not is 'k'?
+  	if (list_of_bytes[3] != 107):
+  		return False
+  	end
+
+  	return True
+  end
+
+  # Returns True if list_of_bytes is not [3, 'a', 'c', 'k']
+  def is_not_ack(list_of_bytes):
+  	if (is_ack(list_of_bytes)):
+  		return False
+  	else:
+  		return True
+  	end
+  end
+
+  def is_STA_gripper_activated (list_of_bytes):
+
+  	# list length is not 1
+  	if (list_of_bytes[0] != 1):
+  		return False
+  	end
+
+  	# byte is '3'?
+  	if (list_of_bytes[1] == 51):
+  		return True
+  	end
+
+  	return False
+  end
+
+  # Returns True if list_of_byte is [1, '1'] or [1, '2']
+  # Used to test OBJ = 0x1 or OBJ = 0x2
+  def is_OBJ_object_detected (list_of_bytes):
+
+  	# list length is not 1
+  	if (list_of_bytes[0] != 1):
+  		return False
+  	end
+
+  	# byte is '2'?
+  	if (list_of_bytes[1] == 50):
+  		return True
+  	end
+
+  	# byte is '1'?
+  	if (list_of_bytes[1]  == 49):
+  		return True
+  	end
+
+  	return False
+
+  end
+
+  # Returns True if list_of_byte is [1, '3']
+  # Used to test OBJ = 0x3
+  def is_OBJ_gripper_at_position (list_of_bytes):
+
+  	# list length is not 1
+  	if (list_of_bytes[0] != 1):
+  		return False
+  	end
+
+  	# byte is '3'?
+  	if (list_of_bytes[1] == 51):
+  		return True
+  	end
+
+  	return False
+  end
+
+  def is_not_OBJ_gripper_at_position (list_of_bytes):
+
+  	if (is_OBJ_gripper_at_position(list_of_bytes)):
+  		return False
+  	else:
+  		return True
+  	end
+  end
+
+  def is_FLT_no_fault(list_of_bytes):
+
+  	# list length is not 2
+  	if (list_of_bytes[0] != 2):
+  		return False
+  	end
+
+  	# first byte is '0'?
+  	if (list_of_bytes[1] != 48):
+  		return False
+  	end
+
+  	# second byte is '0'?
+  	if (list_of_bytes[2] != 48):
+  		return False
+  	end
+
+  	return True
+
+  end
+
+  def is_FLT_action_delayed(list_of_bytes):
+
+  	# list length is not 2
+  	if (list_of_bytes[0] != 2):
+  		return False
+  	end
+
+  	# first byte is '0'?
+  	if (list_of_bytes[1] != 48):
+  		return False
+  	end
+
+  	# second byte is '5'?
+  	if (list_of_bytes[2] != 53):
+  		return False
+  	end
+
+  	return True
+  end
+
+  def is_FLT_not_activated(list_of_bytes):
+
+  	# list length is not 2
+  	if (list_of_bytes[0] != 2):
+  		return False
+  	end
+
+  	# first byte is '0'?
+  	if (list_of_bytes[1] != 48):
+  		return False
+  	end
+
+  	# second byte is '7'?
+  	if (list_of_bytes[2] != 55):
+  		return False
+  	end
+
+  	return True
+  end
+
+  def is_FLT_autorelease_in_progress(list_of_bytes):
+
+  	# list length is not 2
+  	if (list_of_bytes[0] != 2):
+  		return False
+  	end
+
+  	# first byte is '1'?
+  	if (list_of_bytes[1] != 49):
+  		return False
+  	end
+
+  	# second byte is '1'?
+  	if (list_of_bytes[2] != 49):
+  		return False
+  	end
+
+  	return True
+
+  end
+
+  def is_FLT_overcurrent(list_of_bytes):
+
+  	# list length is not 2
+  	if (list_of_bytes[0] != 2):
+  		return False
+  	end
+
+  	# first byte is '1'?
+  	if (list_of_bytes[1] != 49):
+  		return False
+  	end
+
+  	# second byte is '4'?
+  	if (list_of_bytes[2] != 52):
+  		return False
+  	end
+
+  	return True
+
+  end
+
+  def is_FLT_autorelease_completed(list_of_bytes):
+
+  	# list length is not 2
+  	if (list_of_bytes[0] != 2):
+  		return False
+  	end
+
+  	# first byte is '1'?
+  	if (list_of_bytes[1] != 49):
+  		return False
+  	end
+
+  	# second byte is '5'?
+  	if (list_of_bytes[2] != 53):
+  		return False
+  	end
+
+  	return True
+
+  end
+
+  def rq_set_var(var_name, var_value, gripper_socket="1"):
+
+  	sync()
+  	if (var_name == ACT):
+  		socket_set_var("ACT", var_value, gripper_socket)
+  	elif (var_name == GTO):
+  		socket_set_var("GTO", var_value, gripper_socket)
+  	elif (var_name == ATR):
+  		socket_set_var("ATR", var_value, gripper_socket)
+  	elif (var_name == ARD):
+  		socket_set_var("ARD", var_value, gripper_socket)
+  	elif (var_name == FOR):
+  		socket_set_var("FOR", var_value, gripper_socket)
+  	elif (var_name == SPE):
+  		socket_set_var("SPE", var_value, gripper_socket)
+  	elif (var_name == POS):
+  		socket_set_var("POS", var_value, gripper_socket)
+  	elif (var_name == LBP):
+  		socket_set_var("LBP", var_value, gripper_socket)
+  	elif (var_name == LRD):
+  		socket_set_var("LRD", var_value, gripper_socket)
+  	elif (var_name == LBL):
+  		socket_set_var("LBL", var_value, gripper_socket)
+  	elif (var_name == LGN):
+  		socket_set_var("LGN", var_value, gripper_socket)
+  	else:
+  	end
+
+      sync()
+
+  	ack = socket_read_byte_list(3, gripper_socket)
+
+  	sync()
+
+  	while(is_not_ack(ack)):
+  		textmsg("Retry in rq_set_var")
+
+  		textmsg("rq_set_var : retry", " ...")
+  		textmsg("rq_set_var : var_name = ", var_name)
+  		textmsg("rq_set_var : var_value = ", var_value)
+
+  		if (ack[0] != 0):
+  			textmsg("rq_set_var : invalid ack value = ", ack)
+  		end
+
+  		socket_set_var(var_name , var_value,gripper_socket)
+  		sync()
+  		ack = socket_read_byte_list(3, gripper_socket)
+  		sync()
+  	end
+  end
+
+
+  def rq_get_var(var_name, nbr_bytes, gripper_socket="1"):
+
+  	if (var_name == FLT):
+  		socket_send_string("GET FLT",gripper_socket)
+  		sync()
+  	elif (var_name == OBJ):
+  		socket_send_string("GET OBJ",gripper_socket)
+  		sync()
+  	elif (var_name == STA):
+  		socket_send_string("GET STA",gripper_socket)
+  		sync()
+  	elif (var_name == PRE):
+  		socket_send_string("GET PRE",gripper_socket)
+  		sync()
+  	else:
+  	end
+
+  	var_value = socket_read_byte_list(nbr_bytes, gripper_socket)
+  	sync()
+
+  	return var_value
+  end
+
+  def rq_is_object_validated(gripper_selected, gripper_socket="1"):
+  	if(gripper_selected):
+  		if(rq_is_object_detected(gripper_socket)):
+  		    return True
+  		else:
+  		    return False
+  		end
+  	else:
+  		return True
+  	end
+  end
+
+  ############################################
+  # normalized functions (maps 0-100 to 0-255)
+  ############################################
+  def rq_set_force_norm(force_norm, gripper_socket="1"):
+      force_gripper = norm_to_gripper(force_norm)
+      rq_set_force(force_gripper, gripper_socket)
+  end
+
+  def rq_set_speed_norm(speed_norm, gripper_socket="1"):
+      speed_gripper = norm_to_gripper(speed_norm)
+      rq_set_speed(speed_gripper, gripper_socket)
+  end
+
+  def rq_move_norm(pos_norm, gripper_socket="1"):
+      pos_gripper = norm_to_gripper(pos_norm)
+      rq_move(pos_gripper, gripper_socket)
+  end
+
+  def rq_move_and_wait_norm(pos_norm, gripper_socket="1"):
+      pos_gripper = norm_to_gripper(pos_norm)
+      rq_move_and_wait(pos_gripper, gripper_socket)
+  end
+
+  def rq_set_pos_norm(pos_norm, gripper_socket="1"):
+      pos_gripper = norm_to_gripper(pos_norm)
+      rq_set_pos(pos_gripper, gripper_socket)
+  end
+
+
+  def rq_current_pos_norm(gripper_socket="1"):
+      pos_gripper = rq_current_pos(gripper_socket)
+      pos_norm = gripper_to_norm(pos_gripper)
+      return pos_norm
+  end
+
+  def gripper_to_norm(value_gripper):
+      value_norm = (value_gripper / 255) * 100
+      return floor(value_norm)
+  end
+
+  def norm_to_gripper(value_norm):
+      value_gripper = (value_norm / 100) * 255
+      return ceil(value_gripper)
+  end
+
+  def rq_get_position():
+      return rq_current_pos_norm()
+  end
+
+  def rq_gripper_led_on(gripper_socket="1"):
+      rq_set_var(LBP,0, gripper_socket)
+  end
+
+  def rq_gripper_led_off(gripper_socket="1"):
+      rq_set_var(LBP,1, gripper_socket)
+      rq_set_var(LRD,0, gripper_socket)
+      rq_set_var(LBL,0, gripper_socket)
+      rq_set_var(LGN,0, gripper_socket)
+  end
+
+  def rq_gripper_led_force_red(gripper_socket="1"):
+      rq_set_var(LBP,1, gripper_socket)
+      rq_set_var(LRD,1, gripper_socket)
+      rq_set_var(LBL,0, gripper_socket)
+      rq_set_var(LGN,0, gripper_socket)
+  end
+
+  def rq_gripper_led_force_blue(gripper_socket="1"):
+      rq_set_var(LBP,1, gripper_socket)
+      rq_set_var(LRD,0, gripper_socket)
+      rq_set_var(LBL,1, gripper_socket)
+      rq_set_var(LGN,0, gripper_socket)
+  end
+
+  def rq_gripper_led_force_green(gripper_socket="1"):
+      rq_set_var(LBP,1, gripper_socket)
+      rq_set_var(LRD,0, gripper_socket)
+      rq_set_var(LBL,0, gripper_socket)
+      rq_set_var(LGN,1, gripper_socket)
+  end
+
+  def rq_gripper_led_force_purple(gripper_socket="1"):
+      rq_set_var(LBP,1, gripper_socket)
+      rq_set_var(LRD,1, gripper_socket)
+      rq_set_var(LBL,1, gripper_socket)
+      rq_set_var(LGN,0, gripper_socket)
+  end
+
+  ############################################
+  # mm/inches functions
+  ############################################
+  gripper_closed_norm = [100, 100, 100, 100]
+  gripper_open_norm = [0, 0, 0, 0]
+  gripper_closed_mm = [0, 0, 0, 0]
+  gripper_open_mm = [50, 50, 50, 50]
+
+  def rq_current_pos_mm(gripper_socket=1):
+      pos_gripper = rq_current_pos(gripper_socket)
+      pos_mm = gripper_to_mm(pos_gripper, gripper_socket)
+      return round_value_2_dec(pos_mm)
+  end
+
+  def rq_current_pos_inches(gripper_socket=1):
+      pos_gripper = rq_current_pos(gripper_socket)
+      pos_mm = gripper_to_mm(pos_gripper, gripper_socket)
+      pos_in = pos_mm / 25.4
+      return round_value_2_dec(pos_in)
+  end
+
+  def get_closed_norm(gripper_socket):
+      return gripper_closed_norm[gripper_socket - 1]
+  end
+
+  def get_open_norm(gripper_socket):
+      return gripper_open_norm[gripper_socket - 1]
+  end
+
+  def get_closed_mm(gripper_socket):
+      return gripper_closed_mm[gripper_socket - 1]
+  end
+
+  def get_open_mm(gripper_socket):
+      return gripper_open_mm[gripper_socket - 1]
+  end
+
+  def set_closed_norm(closed_norm, gripper_socket):
+      gripper_closed_norm[gripper_socket - 1] = closed_norm
+  end
+
+  def set_open_norm(open_norm, gripper_socket):
+      gripper_open_norm[gripper_socket - 1] = open_norm
+  end
+
+  def set_closed_mm(closed_mm, gripper_socket):
+      gripper_closed_mm[gripper_socket - 1] = closed_mm
+  end
+
+  def set_open_mm(open_mm, gripper_socket):
+      gripper_open_mm[gripper_socket - 1] = open_mm
+  end
+
+  def gripper_to_mm(value_gripper, gripper_socket):
+      closed_norm = get_closed_norm(gripper_socket)
+      open_norm = get_open_norm(gripper_socket)
+      closed_mm = get_closed_mm(gripper_socket)
+      open_mm = get_open_mm(gripper_socket)
+
+      value_norm = (value_gripper / 255) * 100
+
+      slope = (closed_mm - open_mm) / (closed_norm - open_norm)
+      value_mm = slope * (value_norm - closed_norm) + closed_mm
+
+      if (value_mm > open_mm):
+      	value_mm_limited = open_mm
+      elif (value_mm < closed_mm):
+      	value_mm_limited = closed_mm
+      else:
+          value_mm_limited = value_mm
+      end
+
+      return value_mm_limited
+  end
+
+  def round_value(value):
+      value_mod = value % 1
+
+  	if(value_mod < 0.5):
+  		return floor(value)
+  	else:
+  		return ceil(value)
+  	end
+  end
+
+  def round_value_2_dec(value):
+      value_x_100 = value * 100
+      value_x_100_rounded = round_value(value_x_100)
+      return value_x_100_rounded / 100
+  end
+  #########################################
+
+
+  rq_obj_detect = 0
+  rq_init_connection(9, "1")
+  connectivity_checked = [-1,-1,-1,-1]
+  status_checked = [-1,-1,-1,-1]
+  current_speed = [-1,-1,-1,-1]
+  current_force = [-1,-1,-1,-1]
+  set_closed_norm(90.19607843137256,1)
+  set_open_norm(1.1764705882352942, 1)
+  set_closed_mm(0.0, 1)
+  set_open_mm(85.0, 1)
+  set_closed_norm(100.0,2)
+  set_open_norm(0.0, 2)
+  set_closed_mm(0.0, 2)
+  set_open_mm(50.0, 2)
+  set_closed_norm(100.0,3)
+  set_open_norm(0.0, 3)
+  set_closed_mm(0.0, 3)
+  set_open_mm(50.0, 3)
+  set_closed_norm(100.0,4)
+  set_open_norm(0.0, 4)
+  set_closed_mm(0.0, 4)
+  set_open_mm(50.0, 4)
+
+  #######Gripper URCap preamble end##########
+  ###########################################
+
+  # end: URCap Installation Node
+  # Generated from the November 17 taught export. No arbitrary PC motion commands.
+
+  # Motion and automatic commissioning guards must be enabled on the pendant after checks.
+
+  global vs_motion_commissioned = False
+
+  global vs_auto_commissioned = False
+
+  global vs_discard_commissioned = False
+
+  global vs_pc_ip = "192.168.10.1"
+
+  global vs_control_port = 50001
+
+  global vs_vision_port = 50000
+
+  global vs_sensor_di = 0
+
+  global vs_conveyor_do = 4
+
+  global vs_stop_delay = 1.0
+
+  global vs_settle = 0.5
+
+  global vs_age = 0.0
+
+  global vs_clock = 0.0
+
+  global vs_conveyor_armed = False
+
+  global vs_belt_stopped = True
+
+  global vs_sensor_state = 0
+
+  global vs_belt_state = 0
+
+  global vs_seq = 0
+
+  global vs_state = 0
+
+  global vs_step = 0
+
+  global vs_last = 0
+
+  global vs_load = 0
+
+  global vs_fed = 0
+
+  global vs_cyl = 0
+
+  global vs_cube = 0
+
+  global vs_discard = 0
+
+  global vs_class = 0
+
+  global vs_request = 0
+
+  global vs_reason = 0
+
+  global vs_route = 0
+
+  global vs_mode = -1
+
+  global vs_armed = False
+
+  global vs_busy = False
+
+  global vs_done = False
+
+  global vs_error = 0
+
+  global vs_active = 0
+
+  global vs_target = 0
+
+  global vs_finishing = False
+
+  global vs_drain = False
+
+  global vs_history = False
+
+  global vs_reversing = False
+
+  global vs_origin_q = [0,0,0,0,0,0]
+
+  global vs_origin_pose = p[0,0,0,0,0,0]
+
+  global vs_back_q = [0,0,0,0,0,0]
+
+  global vs_back_pose = p[0,0,0,0,0,0]
+
+  global vs_back_step = 0
+
+  global vs_back_type = 0
+
+  global vs_motion_type = 0
+
+  global vs_worker_handle = 0
+
+  global vs_visit = 0
+
+  global vs_visit_from = 0
+
+  global vs_visit_return = False
+
+  global cont_1 = 0
+
+  global cont_2 = 0
+
+  global cont_3 = 0
+
+  global pose_1 = p[0,0,0,0,0,0]
+
+  global pose_2 = p[0,0,0,0,0,0]
+
+  global pose_3 = p[0,0,0,0,0,0]
+
+  def vs_visit_group():
+    if not vs_armed or not vs_motion_commissioned or (vs_mode != 0 and vs_mode != 2):
+      return 0
+    end
+    if vs_busy or vs_visit > 0 or vs_target > 0 or vs_finishing or vs_drain or (vs_state != 0 and vs_state != 3):
+      return 0
+    end
+    if (vs_step == 1 or vs_step == 23) and vs_last == 0 and vs_load == 0 and vs_fed == 0:
+      return 58
+    elif vs_step == 36:
+      if vs_load == 1 and vs_route == 1 and vs_cyl < 6:
+        return 61
+      elif vs_load == 1 and vs_route == 2 and vs_cube < 6:
+        return 62
+      end
+      return 0
+    elif (vs_step == 37 or vs_step == 38) and (vs_route != 1 or vs_cyl >= 6):
+      return 0
+    elif (vs_step == 43 or vs_step == 44) and (vs_route != 2 or vs_cube >= 6):
+      return 0
+    elif (vs_step == 4 or vs_step == 5 or vs_step == 8) and vs_fed >= 12:
+      return 0
+    elif vs_step == 56:
+      if vs_mode == 2 and vs_load == 2:
+        return 56
+      end
+    elif vs_step == 1 or vs_step == 4 or vs_step == 5 or vs_step == 8 or vs_step == 9 or vs_step == 10 or vs_step == 12 or vs_step == 15 or vs_step == 16 or vs_step == 18 or vs_step == 19 or vs_step == 20 or vs_step == 22 or vs_step == 23 or vs_step == 24 or vs_step == 26 or vs_step == 27 or vs_step == 29 or vs_step == 30 or vs_step == 32 or vs_step == 33 or vs_step == 34 or vs_step == 36 or vs_step == 37 or vs_step == 38 or vs_step == 42 or vs_step == 43 or vs_step == 44 or vs_step == 48 or vs_step == 55:
+      return vs_step
+    end
+    return 0
+  end
+
+  def vs_visit_path(group, dest):
+    if group == 1 and dest == 1:
+      return [1, 0, 0, 0, 0]
+    end
+    if group == 4 and dest == 4:
+      return [4, 0, 0, 0, 0]
+    end
+    if group == 4 and dest == 5:
+      return [4, 5, 0, 0, 0]
+    end
+    if group == 5 and dest == 5:
+      return [5, 0, 0, 0, 0]
+    end
+    if group == 8 and dest == 8:
+      return [8, 0, 0, 0, 0]
+    end
+    if group == 8 and dest == 9:
+      return [8, 9, 0, 0, 0]
+    end
+    if group == 8 and dest == 10:
+      return [8, 9, 10, 0, 0]
+    end
+    if group == 9 and dest == 9:
+      return [9, 0, 0, 0, 0]
+    end
+    if group == 9 and dest == 10:
+      return [9, 10, 0, 0, 0]
+    end
+    if group == 10 and dest == 10:
+      return [10, 0, 0, 0, 0]
+    end
+    if group == 12 and dest == 12:
+      return [12, 0, 0, 0, 0]
+    end
+    if group == 15 and dest == 15:
+      return [15, 0, 0, 0, 0]
+    end
+    if group == 15 and dest == 16:
+      return [15, 16, 0, 0, 0]
+    end
+    if group == 16 and dest == 16:
+      return [16, 0, 0, 0, 0]
+    end
+    if group == 18 and dest == 18:
+      return [18, 0, 0, 0, 0]
+    end
+    if group == 18 and dest == 19:
+      return [18, 19, 0, 0, 0]
+    end
+    if group == 18 and dest == 20:
+      return [18, 19, 20, 0, 0]
+    end
+    if group == 18 and dest == 22:
+      return [18, 19, 0, 0, 0]
+    end
+    if group == 18 and dest == 33:
+      return [18, 19, 0, 0, 0]
+    end
+    if group == 18 and dest == 34:
+      return [18, 19, 20, 0, 0]
+    end
+    if group == 18 and dest == 36:
+      return [18, 19, 0, 0, 0]
+    end
+    if group == 19 and dest == 19:
+      return [19, 0, 0, 0, 0]
+    end
+    if group == 19 and dest == 20:
+      return [19, 20, 0, 0, 0]
+    end
+    if group == 19 and dest == 22:
+      return [19, 0, 0, 0, 0]
+    end
+    if group == 19 and dest == 33:
+      return [19, 0, 0, 0, 0]
+    end
+    if group == 19 and dest == 34:
+      return [19, 20, 0, 0, 0]
+    end
+    if group == 19 and dest == 36:
+      return [19, 0, 0, 0, 0]
+    end
+    if group == 20 and dest == 20:
+      return [20, 0, 0, 0, 0]
+    end
+    if group == 20 and dest == 34:
+      return [20, 0, 0, 0, 0]
+    end
+    if group == 22 and dest == 19:
+      return [22, 0, 0, 0, 0]
+    end
+    if group == 22 and dest == 22:
+      return [22, 0, 0, 0, 0]
+    end
+    if group == 22 and dest == 23:
+      return [22, 23, 0, 0, 0]
+    end
+    if group == 22 and dest == 24:
+      return [22, 23, 24, 0, 0]
+    end
+    if group == 22 and dest == 30:
+      return [22, 23, 24, 0, 0]
+    end
+    if group == 22 and dest == 33:
+      return [22, 0, 0, 0, 0]
+    end
+    if group == 22 and dest == 36:
+      return [22, 0, 0, 0, 0]
+    end
+    if group == 22 and dest == 57:
+      return [22, 23, 0, 0, 0]
+    end
+    if group == 23 and dest == 23:
+      return [23, 0, 0, 0, 0]
+    end
+    if group == 23 and dest == 24:
+      return [23, 24, 0, 0, 0]
+    end
+    if group == 23 and dest == 30:
+      return [23, 24, 0, 0, 0]
+    end
+    if group == 23 and dest == 57:
+      return [23, 0, 0, 0, 0]
+    end
+    if group == 24 and dest == 24:
+      return [24, 0, 0, 0, 0]
+    end
+    if group == 24 and dest == 30:
+      return [24, 0, 0, 0, 0]
+    end
+    if group == 26 and dest == 26:
+      return [26, 0, 0, 0, 0]
+    end
+    if group == 26 and dest == 27:
+      return [26, 27, 0, 0, 0]
+    end
+    if group == 26 and dest == 29:
+      return [26, 0, 0, 0, 0]
+    end
+    if group == 26 and dest == 32:
+      return [26, 0, 0, 0, 0]
+    end
+    if group == 27 and dest == 27:
+      return [27, 0, 0, 0, 0]
+    end
+    if group == 29 and dest == 24:
+      return [29, 30, 0, 0, 0]
+    end
+    if group == 29 and dest == 26:
+      return [29, 0, 0, 0, 0]
+    end
+    if group == 29 and dest == 29:
+      return [29, 0, 0, 0, 0]
+    end
+    if group == 29 and dest == 30:
+      return [29, 30, 0, 0, 0]
+    end
+    if group == 29 and dest == 32:
+      return [29, 0, 0, 0, 0]
+    end
+    if group == 30 and dest == 24:
+      return [30, 0, 0, 0, 0]
+    end
+    if group == 30 and dest == 30:
+      return [30, 0, 0, 0, 0]
+    end
+    if group == 32 and dest == 19:
+      return [32, 33, 0, 0, 0]
+    end
+    if group == 32 and dest == 20:
+      return [32, 33, 34, 0, 0]
+    end
+    if group == 32 and dest == 22:
+      return [32, 33, 0, 0, 0]
+    end
+    if group == 32 and dest == 26:
+      return [32, 0, 0, 0, 0]
+    end
+    if group == 32 and dest == 29:
+      return [32, 0, 0, 0, 0]
+    end
+    if group == 32 and dest == 32:
+      return [32, 0, 0, 0, 0]
+    end
+    if group == 32 and dest == 33:
+      return [32, 33, 0, 0, 0]
+    end
+    if group == 32 and dest == 34:
+      return [32, 33, 34, 0, 0]
+    end
+    if group == 32 and dest == 36:
+      return [32, 33, 0, 0, 0]
+    end
+    if group == 33 and dest == 19:
+      return [33, 0, 0, 0, 0]
+    end
+    if group == 33 and dest == 20:
+      return [33, 34, 0, 0, 0]
+    end
+    if group == 33 and dest == 22:
+      return [33, 0, 0, 0, 0]
+    end
+    if group == 33 and dest == 33:
+      return [33, 0, 0, 0, 0]
+    end
+    if group == 33 and dest == 34:
+      return [33, 34, 0, 0, 0]
+    end
+    if group == 33 and dest == 36:
+      return [33, 0, 0, 0, 0]
+    end
+    if group == 34 and dest == 20:
+      return [34, 0, 0, 0, 0]
+    end
+    if group == 34 and dest == 34:
+      return [34, 0, 0, 0, 0]
+    end
+    if group == 36 and dest == 19:
+      return [36, 0, 0, 0, 0]
+    end
+    if group == 36 and dest == 22:
+      return [36, 0, 0, 0, 0]
+    end
+    if group == 36 and dest == 33:
+      return [36, 0, 0, 0, 0]
+    end
+    if group == 36 and dest == 36:
+      return [36, 0, 0, 0, 0]
+    end
+    if group == 37 and dest == 37:
+      return [37, 0, 0, 0, 0]
+    end
+    if group == 37 and dest == 38:
+      return [37, 38, 0, 0, 0]
+    end
+    if group == 38 and dest == 38:
+      return [38, 0, 0, 0, 0]
+    end
+    if group == 42 and dest == 42:
+      return [42, 0, 0, 0, 0]
+    end
+    if group == 42 and dest == 55:
+      return [42, 55, 0, 0, 0]
+    end
+    if group == 43 and dest == 43:
+      return [43, 0, 0, 0, 0]
+    end
+    if group == 43 and dest == 44:
+      return [43, 44, 0, 0, 0]
+    end
+    if group == 44 and dest == 44:
+      return [44, 0, 0, 0, 0]
+    end
+    if group == 48 and dest == 48:
+      return [48, 0, 0, 0, 0]
+    end
+    if group == 48 and dest == 55:
+      return [48, 55, 0, 0, 0]
+    end
+    if group == 55 and dest == 55:
+      return [55, 0, 0, 0, 0]
+    end
+    if group == 56 and dest == 24:
+      return [29, 30, 0, 0, 0]
+    end
+    if group == 56 and dest == 26:
+      return [29, 0, 0, 0, 0]
+    end
+    if group == 56 and dest == 29:
+      return [29, 0, 0, 0, 0]
+    end
+    if group == 56 and dest == 30:
+      return [29, 30, 0, 0, 0]
+    end
+    if group == 56 and dest == 32:
+      return [29, 0, 0, 0, 0]
+    end
+    if group == 58 and dest == 1:
+      return [1, 0, 0, 0, 0]
+    end
+    if group == 58 and dest == 19:
+      return [23, 29, 33, 0, 0]
+    end
+    if group == 58 and dest == 20:
+      return [23, 29, 33, 34, 0]
+    end
+    if group == 58 and dest == 22:
+      return [23, 29, 33, 0, 0]
+    end
+    if group == 58 and dest == 23:
+      return [23, 0, 0, 0, 0]
+    end
+    if group == 58 and dest == 24:
+      return [23, 24, 0, 0, 0]
+    end
+    if group == 58 and dest == 26:
+      return [23, 29, 0, 0, 0]
+    end
+    if group == 58 and dest == 27:
+      return [23, 29, 27, 0, 0]
+    end
+    if group == 58 and dest == 29:
+      return [23, 29, 0, 0, 0]
+    end
+    if group == 58 and dest == 30:
+      return [23, 24, 0, 0, 0]
+    end
+    if group == 58 and dest == 32:
+      return [23, 29, 0, 0, 0]
+    end
+    if group == 58 and dest == 33:
+      return [23, 29, 33, 0, 0]
+    end
+    if group == 58 and dest == 34:
+      return [23, 29, 33, 34, 0]
+    end
+    if group == 58 and dest == 36:
+      return [23, 29, 33, 0, 0]
+    end
+    if group == 58 and dest == 57:
+      return [23, 0, 0, 0, 0]
+    end
+    if group == 61 and dest == 19:
+      return [36, 0, 0, 0, 0]
+    end
+    if group == 61 and dest == 22:
+      return [36, 0, 0, 0, 0]
+    end
+    if group == 61 and dest == 33:
+      return [36, 0, 0, 0, 0]
+    end
+    if group == 61 and dest == 36:
+      return [36, 0, 0, 0, 0]
+    end
+    if group == 61 and dest == 37:
+      return [36, 37, 0, 0, 0]
+    end
+    if group == 61 and dest == 38:
+      return [36, 37, 38, 0, 0]
+    end
+    if group == 62 and dest == 19:
+      return [36, 0, 0, 0, 0]
+    end
+    if group == 62 and dest == 22:
+      return [36, 0, 0, 0, 0]
+    end
+    if group == 62 and dest == 33:
+      return [36, 0, 0, 0, 0]
+    end
+    if group == 62 and dest == 36:
+      return [36, 0, 0, 0, 0]
+    end
+    if group == 62 and dest == 43:
+      return [36, 43, 0, 0, 0]
+    end
+    if group == 62 and dest == 44:
+      return [36, 43, 44, 0, 0]
+    end
+    return [0, 0, 0, 0, 0]
+  end
+
+  def vs_lv(v):
+    if vs_mode != 1:
+      if v > 0.05:
+        return 0.05
+      end
+    end
+    return v
+  end
+  def vs_la(a):
+    if vs_mode != 1:
+      if a > 0.2:
+        return 0.2
+      end
+    end
+    return a
+  end
+  def vs_jv(v):
+    if vs_mode != 1:
+      if v > 0.25:
+        return 0.25
+      end
+    end
+    return v
+  end
+  def vs_ja(a):
+    if vs_mode != 1:
+      if a > 0.5:
+        return 0.5
+      end
+    end
+    return a
+  end
+
+  # Single conveyor writer; CB3 sync() is a documented 125 Hz / 8 ms physical tick.
+  # Use sync rather than a 20 ms sleep, which would quantize to 24 ms and drift timers.
+  thread vs_io_loop():
+    local present_for = 0.0
+    while True:
+      global vs_age = vs_age + 0.008
+      global vs_clock = vs_clock + 0.008
+      local present = get_standard_digital_in(vs_sensor_di)
+      if present:
+        present_for = present_for + 0.008
+      else:
+        present_for = 0.0
+      end
+      local allowed = vs_conveyor_armed and vs_visit == 0 and vs_age < 2.0 and vs_state < 4
+      local running = allowed and (not present or present_for < vs_stop_delay)
+      global vs_sensor_state = 0
+      global vs_belt_state = 0
+      if present:
+        global vs_sensor_state = 1
+      end
+      if running:
+        global vs_belt_state = 1
+      end
+      set_standard_digital_out(vs_conveyor_do, running)
+      global vs_belt_stopped = not running
+      sync()
+    end
+  end
+
+  def vs_telemetry():
+    local msg = "("
+    local values = [vs_seq,vs_state,vs_step,vs_last,vs_load,vs_fed,vs_cyl,vs_cube,vs_discard,vs_class,vs_request,vs_reason,vs_sensor_state,vs_belt_state,vs_visit,vs_visit_group()]
+    local i = 0
+    while i < 16:
+      if i > 0:
+        msg = str_cat(msg, ",")
+      end
+      msg = str_cat(msg, values[i])
+      i = i + 1
+    end
+    msg = str_cat(msg, ")")
+    if not socket_send_string(msg, "vs_control"):
+      return False
+    end
+    return socket_send_byte(10, "vs_control")
+  end
+
+  def vs_abort(reason):
+    global vs_conveyor_armed = False
+    global vs_target = 0
+    if vs_busy:
+      if not vs_done:
+        kill vs_worker_handle
+      end
+      if vs_motion_type == 2:
+        stopl(1.0)
+      else:
+        stopj(2.0)
+      end
+      if vs_motion_type == 3:
+        rq_stop("1")
+      end
+    end
+    global vs_visit = 0
+    global vs_visit_return = False
+    global vs_busy = False
+    global vs_history = False
+    global vs_reason = reason
+    global vs_state = 4
+    if reason != 0:
+      global vs_state = 5
+    end
+  end
+
+  def vs_inspect():
+    sleep(vs_settle)
+    if vs_request >= 2000000000:
+      global vs_error = 120
+      return 0
+    end
+    global vs_request = vs_request + 1
+    global vs_class = 0
+    local msg = str_cat("CAPTURE ", vs_request)
+    if not socket_send_string(msg, "vs_vision"):
+      global vs_error = 121
+      return 0
+    end
+    if not socket_send_byte(10, "vs_vision"):
+      global vs_error = 121
+      return 0
+    end
+    local reply = socket_read_ascii_float(3, "vs_vision", timeout=5.0)
+    if reply[0] != 3:
+      global vs_error = 106
+      return 0
+    end
+    if reply[1] != vs_request:
+      global vs_error = 122
+      return 0
+    end
+    local shape = reply[2]
+    local status = reply[3]
+    if status == 0 and (shape == 1 or shape == 2):
+      global vs_class = shape
+    elif status == 10 and shape == 0:
+      global vs_class = 0
+    elif shape == 0 and status >= 1 and status <= 9 and floor(status) == status:
+      if vs_mode != 2:
+        global vs_error = 100 + status
+      end
+      return 0
+    else:
+      global vs_error = 123
+      return 0
+    end
+    if vs_mode == 2:
+      return 0
+    end
+    if shape == 1:
+      if vs_cyl >= 6:
+        global vs_error = 14
+      else:
+        global vs_route = 1
+      end
+    elif shape == 2:
+      if vs_cube >= 6:
+        global vs_error = 14
+      else:
+        global vs_route = 2
+      end
+    elif vs_discard_commissioned:
+      global vs_route = 3
+    else:
+      global vs_error = 13
+    end
+    return 0
+  end
+
+  def vs_prepare_cylinder():
+
+    global cont_2 = vs_cyl
+
+    global cont_2_x = cont_2 % 3
+
+    global cont_2_y = floor(cont_2 / 3)
+
+    global pose_2 = interpolate_pose(interpolate_pose(p[.374716385762, -.294745147484, .005933074911, -.005745789842, 3.131037911018, .039466269222], p[.374689951021, -.407946494119, .005906529603, -.006054468849, 3.131092821630, .039454753116], cont_2_x/2), interpolate_pose(p[.489739457048, -.292888320103, .005920037342, -.006179319823, 3.131048520885, .039456524642], p[.489779100595, -.407931996624, .005957789932, -.006146406180, 3.130992148027, .039573044506],cont_2_x/2), cont_2_y/1)
+
+  end
+
+  def vs_prepare_cube():
+
+    global cont_3 = vs_cube
+
+    global cont_3_x = cont_3 % 3
+
+    global cont_3_y = floor(cont_3 / 3)
+
+    global pose_3 = interpolate_pose(interpolate_pose(p[.374710759816, -.494761840289, .005974448784, -.005780768260, 3.131049464083, .039174586730], p[.374657177395, -.608008614223, .005932940786, -.006015135773, 3.131084151364, .039207669444], cont_3_x/2), interpolate_pose(p[.489692831029, -.492885354379, .005896332079, -.006121089124, 3.131075601933, .039645606662], p[.489686920135, -.607987522803, .005973957266, -.006809262245, 3.131029991720, .039381874006],cont_3_x/2), cont_3_y/1)
+
+  end
+
+  def vs_prepare_source():
+
+    global cont_1 = vs_fed
+
+    global cont_1_x = cont_1 % 4
+
+    global cont_1_y = floor(cont_1 / 4)
+
+    global pose_1 = interpolate_pose(interpolate_pose(p[-.740440355490, .019763638455, .010092556932, -2.231129966182, -2.205331187213, .019573022163], p[-.740427643121, -.247009891667, .010089242996, -2.230848055091, -2.205601408991, .019475271823], cont_1_x/3), interpolate_pose(p[-.546651227096, .018726752923, .010057826109, -2.231360696637, -2.205201825150, .019362721914], p[-.546683379945, -.246993564473, .010089916052, -2.231242376744, -2.205172927589, .019354861196],cont_1_x/3), cont_1_y/2)
+
+  end
+
+  def vs_barrier(n):
+    return n == 3 or n == 7 or n == 11 or n == 13 or n == 14 or n == 17 or n == 21 or n == 25 or n == 28 or n == 31 or n == 35 or n == 39 or n == 45 or n == 51
+  end
+
+  def vs_kind(n):
+
+    if n == 1 or n == 9 or n == 15 or n == 19 or n == 23 or n == 27 or n == 29 or n == 33 or n == 55 or n == 57:
+      return 1
+    end
+
+    if n == 4 or n == 5 or n == 8 or n == 10 or n == 12 or n == 16 or n == 18 or n == 20 or n == 22 or n == 24 or n == 26 or n == 30 or n == 32 or n == 34 or n == 36 or n == 37 or n == 38 or n == 42 or n == 43 or n == 44 or n == 48 or n == 49 or n == 50 or n == 54:
+      return 2
+    end
+
+    if n == 3 or n == 7 or n == 11 or n == 14 or n == 17 or n == 21 or n == 25 or n == 31 or n == 35 or n == 39 or n == 45 or n == 51:
+      return 3
+    end
+
+    return 0
+  end
+
+  def vs_reversible(n):
+    return n == 1 or n == 9 or n == 10 or n == 15 or n == 16 or n == 18 or n == 19 or n == 20 or n == 22 or n == 23 or n == 24 or n == 26 or n == 27 or n == 29 or n == 30 or n == 32 or n == 33 or n == 34 or n == 36 or n == 57
+  end
+
+  def vs_next(n):
+
+  if n == 27 and vs_mode == 2:
+      return 56
+    elif n == 28:
+      if vs_mode == 2:
+        return 56
+      end
+      return 29
+    elif n == 32 and vs_finishing:
+      return 57
+    elif n == 36:
+      if vs_route == 1:
+        return 37
+      elif vs_route == 2:
+        return 43
+      elif vs_route == 3:
+        return 49
+      end
+      return 0
+    elif n == 42 or n == 48 or n == 54:
+      return 55
+    elif n == 55:
+      if vs_mode == 2 or vs_finishing or vs_cyl + vs_cube + vs_discard >= 12:
+        return 0
+      end
+      return 1
+    elif n == 57:
+      return 55
+    end
+    return n + 1
+  end
+  def vs_reachable(target):
+    if target < 1 or target > 55 or vs_step == 0:
+      return False
+    end
+    local n = vs_step
+    local i = 0
+    while i < 58:
+      if n == target:
+        return True
+      end
+      if n == 28 and vs_route == 0:
+        return False
+      end
+      if n == 55 or n == 56:
+        return False
+      end
+      n = vs_next(n)
+      i = i + 1
+    end
+    return False
+  end
+
+  def vs_run_action(n):
+
+    if n == 1:
+
+      movej(get_inverse_kin(p[-.564665675522, -.102434581455, .299303763832, -2.231316112673, -2.205148743154, .019557971266], qnear=[-0.014541451131002248, -1.3909605185138147, 1.2704639434814453, -1.4621942679034632, -1.5650041739093226, -0.0027106443988245132]), a=vs_ja(1.3962634015954636), v=vs_jv(1.0471975511965976), r=0.0)
+
+    elif n == 2:
+
+      global vs_conveyor_armed = True
+
+      set_standard_digital_out(0, True)
+
+    elif n == 3:
+
+      gripper_1_used = True
+
+      if (connectivity_checked[0] != 1):
+
+        if not(rq_set_sid(9, "1")):
+
+          popup("Gripper 1 must be connected to run this program.", "No connection", False, True, True)
+
+        end
+
+        connectivity_checked[0] = 1
+
+      end
+
+      if (status_checked[0] != 1):
+
+        if not(rq_is_gripper_activated("1")):
+
+          popup("Gripper 1 is not activated. Go to Installation tab > Gripper to activate it and run the program again.", "Not activated", False, True, True)
+
+        end
+
+        status_checked[0] = 1
+
+      end
+
+      rq_set_speed(255, "1")
+
+      current_speed[0] = 255
+
+      rq_set_force(255, "1")
+
+      current_force[0] = 255
+
+      rq_set_pos(0, "1")
+
+      rq_go_to("1")
+
+      rq_wait("1")
+
+      gripper_1_selected = True
+
+      gripper_2_selected = False
+
+      gripper_3_selected = False
+
+      gripper_4_selected = False
+
+      gripper_1_used = False
+
+      gripper_2_used = False
+
+      gripper_3_used = False
+
+      gripper_4_used = False
+
+      global vs_load = 0
+
+    elif n == 4:
+
+      vs_prepare_source()
+
+      movel(pose_trans(pose_1, pose_trans(pose_inv(p[-.760140621841, .026757377168, .044175241029, 2.218695566769, 2.188538527762, .016598222081]),p[-.760241089330, .026613411270, .132617671107, 2.219120035384, 2.188302181154, .016423655774])), a=vs_la(1.2), v=vs_lv(0.25))
+
+    elif n == 5:
+
+      movel(pose_1, a=vs_la(1.2), v=vs_lv(0.25))
+
+    elif n == 6:
+
+      set_payload(1.17)
+
+    elif n == 7:
+
+      gripper_1_used = True
+
+      if (connectivity_checked[0] != 1):
+
+        if not(rq_set_sid(9, "1")):
+
+          popup("Gripper 1 must be connected to run this program.", "No connection", False, True, True)
+
+        end
+
+        connectivity_checked[0] = 1
+
+      end
+
+      if (status_checked[0] != 1):
+
+        if not(rq_is_gripper_activated("1")):
+
+          popup("Gripper 1 is not activated. Go to Installation tab > Gripper to activate it and run the program again.", "Not activated", False, True, True)
+
+        end
+
+        status_checked[0] = 1
+
+      end
+
+      rq_set_speed(51, "1")
+
+      current_speed[0] = 51
+
+      rq_set_force(153, "1")
+
+      current_force[0] = 153
+
+      rq_set_pos(255, "1")
+
+      rq_go_to("1")
+
+      rq_wait("1")
+
+      gripper_1_selected = True
+
+      gripper_2_selected = False
+
+      gripper_3_selected = False
+
+      gripper_4_selected = False
+
+      gripper_1_used = False
+
+      gripper_2_used = False
+
+      gripper_3_used = False
+
+      gripper_4_used = False
+
+      global vs_load = 1
+
+    elif n == 8:
+
+      movel(pose_trans(pose_1, pose_trans(pose_inv(p[-.760140621841, .026757377168, .044175241029, 2.218695566769, 2.188538527762, .016598222081]),p[-.760236861670, .026578742461, .132624273667, 2.219096811812, 2.188277538837, .016347744001])), a=vs_la(1.2), v=vs_lv(0.25))
+
+    elif n == 9:
+
+      movej(get_inverse_kin(p[-.400403861737, -.634866641720, .225479782059, 2.219209903608, 2.188089415148, .016259436640], qnear=[0.8532858490943909, -0.9088681379901331, 0.7602262496948242, -1.4136231581317347, -1.545044247304098, 0.8672980070114136]), a=vs_ja(1.3962634015954636), v=vs_jv(1.0471975511965976))
+
+    elif n == 10:
+
+      movel(p[-.400216499587, -.646147186911, .107058176068, 2.219133088420, 2.188314533504, .016645739472], a=vs_la(1.2), v=vs_lv(0.25))
+
+    elif n == 11:
+
+      gripper_1_used = True
+
+      if (connectivity_checked[0] != 1):
+
+        if not(rq_set_sid(9, "1")):
+
+          popup("Gripper 1 must be connected to run this program.", "No connection", False, True, True)
+
+        end
+
+        connectivity_checked[0] = 1
+
+      end
+
+      if (status_checked[0] != 1):
+
+        if not(rq_is_gripper_activated("1")):
+
+          popup("Gripper 1 is not activated. Go to Installation tab > Gripper to activate it and run the program again.", "Not activated", False, True, True)
+
+        end
+
+        status_checked[0] = 1
+
+      end
+
+      rq_set_speed(0, "1")
+
+      current_speed[0] = 0
+
+      rq_set_force(153, "1")
+
+      current_force[0] = 153
+
+      rq_set_pos(0, "1")
+
+      rq_go_to("1")
+
+      rq_wait("1")
+
+      gripper_1_selected = True
+
+      gripper_2_selected = False
+
+      gripper_3_selected = False
+
+      gripper_4_selected = False
+
+      gripper_1_used = False
+
+      gripper_2_used = False
+
+      gripper_3_used = False
+
+      gripper_4_used = False
+
+      global vs_load = 0
+
+    elif n == 12:
+
+      movel(p[-.400441373131, -.634851284399, .225430293172, 2.219263597184, 2.188008564473, .016390617450], a=vs_la(1.2), v=vs_lv(0.25))
+
+    elif n == 13:
+
+      local elapsed = 0.0
+
+      while not get_standard_digital_in(vs_sensor_di) or not vs_belt_stopped:
+
+        if elapsed >= 30.0:
+
+          global vs_error = 130
+
+          return 0
+
+        end
+
+        sleep(0.05)
+
+        elapsed = elapsed + 0.05
+
+      end
+
+    elif n == 14:
+
+      gripper_1_used = True
+
+      if (connectivity_checked[0] != 1):
+
+        if not(rq_set_sid(9, "1")):
+
+          popup("Gripper 1 must be connected to run this program.", "No connection", False, True, True)
+
+        end
+
+        connectivity_checked[0] = 1
+
+      end
+
+      if (status_checked[0] != 1):
+
+        if not(rq_is_gripper_activated("1")):
+
+          popup("Gripper 1 is not activated. Go to Installation tab > Gripper to activate it and run the program again.", "Not activated", False, True, True)
+
+        end
+
+        status_checked[0] = 1
+
+      end
+
+      rq_set_speed(255, "1")
+
+      current_speed[0] = 255
+
+      rq_set_force(255, "1")
+
+      current_force[0] = 255
+
+      rq_set_pos(0, "1")
+
+      rq_go_to("1")
+
+      rq_wait("1")
+
+      gripper_1_selected = True
+
+      gripper_2_selected = False
+
+      gripper_3_selected = False
+
+      gripper_4_selected = False
+
+      gripper_1_used = False
+
+      gripper_2_used = False
+
+      gripper_3_used = False
+
+      gripper_4_used = False
+
+      global vs_load = 0
+
+    elif n == 15:
+
+      movej(get_inverse_kin(p[-.004983795435, -.634850671169, .245361417840, 2.218933385213, 2.188364492207, .016317964645], qnear=[1.3792614936828613, -1.2451031843768519, 1.2215752601623535, -1.5527899901019495, -1.544217888508932, 1.3932065963745117]), a=vs_ja(1.3962634015954636), v=vs_jv(1.0471975511965976))
+
+    elif n == 16:
+
+      movel(p[.002281377344, -.634850583716, .093823248840, 2.218880177050, 2.188400560307, .016336928912], a=vs_la(1.2), v=vs_lv(0.25))
+
+    elif n == 17:
+
+      gripper_1_used = True
+
+      if (connectivity_checked[0] != 1):
+
+        if not(rq_set_sid(9, "1")):
+
+          popup("Gripper 1 must be connected to run this program.", "No connection", False, True, True)
+
+        end
+
+        connectivity_checked[0] = 1
+
+      end
+
+      if (status_checked[0] != 1):
+
+        if not(rq_is_gripper_activated("1")):
+
+          popup("Gripper 1 is not activated. Go to Installation tab > Gripper to activate it and run the program again.", "Not activated", False, True, True)
+
+        end
+
+        status_checked[0] = 1
+
+      end
+
+      rq_set_speed(0, "1")
+
+      current_speed[0] = 0
+
+      rq_set_force(153, "1")
+
+      current_force[0] = 153
+
+      rq_set_pos(255, "1")
+
+      rq_go_to("1")
+
+      rq_wait("1")
+
+      gripper_1_selected = True
+
+      gripper_2_selected = False
+
+      gripper_3_selected = False
+
+      gripper_4_selected = False
+
+      gripper_1_used = False
+
+      gripper_2_used = False
+
+      gripper_3_used = False
+
+      gripper_4_used = False
+
+      global vs_load = 1
+
+    elif n == 18:
+
+      movel(p[-.004985401254, -.634861247665, .245397363864, 2.218905727147, 2.188235842238, .016231811947], a=vs_la(1.2), v=vs_lv(0.25))
+
+    elif n == 19:
+
+      movej(get_inverse_kin(p[0.535047302403, -0.496589481004, .126490015110, 2.218721129637, 2.188285961555, .016109562194], qnear=[1.9291670322418213, -0.9314001242267054, 1.0573968887329102, -1.715635124837057, -1.551058594380514, 1.9431649446487427]), a=vs_ja(1.3962634015954636), v=vs_jv(1.0471975511965976))
+
+    elif n == 20:
+
+      movel(p[0.648611831309, -0.501164017395, .003888385035, 2.218691849256, 2.188472648578, .016225012305], a=vs_la(1.2), v=vs_lv(0.25))
+
+    elif n == 21:
+
+      gripper_1_used = True
+
+      if (connectivity_checked[0] != 1):
+
+        if not(rq_set_sid(9, "1")):
+
+          popup("Gripper 1 must be connected to run this program.", "No connection", False, True, True)
+
+        end
+
+        connectivity_checked[0] = 1
+
+      end
+
+      if (status_checked[0] != 1):
+
+        if not(rq_is_gripper_activated("1")):
+
+          popup("Gripper 1 is not activated. Go to Installation tab > Gripper to activate it and run the program again.", "Not activated", False, True, True)
+
+        end
+
+        status_checked[0] = 1
+
+      end
+
+      rq_set_speed(255, "1")
+
+      current_speed[0] = 255
+
+      rq_set_force(255, "1")
+
+      current_force[0] = 255
+
+      rq_set_pos(0, "1")
+
+      rq_go_to("1")
+
+      rq_wait("1")
+
+      gripper_1_selected = True
+
+      gripper_2_selected = False
+
+      gripper_3_selected = False
+
+      gripper_4_selected = False
+
+      gripper_1_used = False
+
+      gripper_2_used = False
+
+      gripper_3_used = False
+
+      gripper_4_used = False
+
+      global vs_load = 0
+
+    elif n == 22:
+
+      movel(p[0.535047302403, -0.496589481004, .126490015110, 2.218721129637, 2.188285961555, .016109562194], a=vs_la(1.2), v=vs_lv(0.25))
+
+    elif n == 23:
+
+      movej(get_inverse_kin(p[.570814006317, -.298654020303, .126512177915, 2.218540837234, 2.188294969995, .016099035304], qnear=[2.4865713119506836, -1.1971038023578089, 1.4671015739440918, -1.8673437277423304, -1.5640338102923792, 2.500387668609619]), a=vs_ja(1.3962634015954636), v=vs_jv(1.0471975511965976))
+
+    elif n == 24:
+
+      movel(p[.648694412958, -.298714793588, .028262294569, 2.218616937630, 2.188151448579, .016199925549], a=vs_la(1.2), v=vs_lv(0.25))
+
+    elif n == 25:
+
+      gripper_1_used = True
+
+      if (connectivity_checked[0] != 1):
+
+        if not(rq_set_sid(9, "1")):
+
+          popup("Gripper 1 must be connected to run this program.", "No connection", False, True, True)
+
+        end
+
+        connectivity_checked[0] = 1
+
+      end
+
+      if (status_checked[0] != 1):
+
+        if not(rq_is_gripper_activated("1")):
+
+          popup("Gripper 1 is not activated. Go to Installation tab > Gripper to activate it and run the program again.", "Not activated", False, True, True)
+
+        end
+
+        status_checked[0] = 1
+
+      end
+
+      rq_set_speed(128, "1")
+
+      current_speed[0] = 128
+
+      rq_set_force(64, "1")
+
+      current_force[0] = 64
+
+      rq_set_pos(255, "1")
+
+      rq_go_to("1")
+
+      rq_wait("1")
+
+      gripper_1_selected = True
+
+      gripper_2_selected = False
+
+      gripper_3_selected = False
+
+      gripper_4_selected = False
+
+      gripper_1_used = False
+
+      gripper_2_used = False
+
+      gripper_3_used = False
+
+      gripper_4_used = False
+
+      global vs_load = 2
+
+    elif n == 26:
+
+      movel(p[.648648103733, -.298708778202, .158607845332, 2.218708759993, 2.188265833073, .016076887507], a=vs_la(1.2), v=vs_lv(0.25))
+
+    elif n == 27:
+
+      movej(get_inverse_kin(p[0.644674762303, -0.476111648692, 0.158593190160, 2.218885984961, 2.188290815331, .016211700064], qnear=[2.0718722343444824, -0.7886717955218714, 0.6095762252807617, -1.4130242506610315, -1.5539100805865687, 2.0859363079071045]), a=vs_ja(1.3962634015954636), v=vs_jv(1.0471975511965976))
+
+    elif n == 28:
+
+      vs_inspect()
+
+    elif n == 29:
+
+      movej(get_inverse_kin(p[.648648103733, -.298708778202, .158607845332, 2.218708759993, 2.188265833073, .016076887507], qnear=[2.5547919273376465, -1.042419735585348, 1.1546473503112793, -1.7098730246173304, -1.5658543745623987, 2.568673849105835]), a=vs_ja(1.3962634015954636), v=vs_jv(1.0471975511965976))
+
+    elif n == 30:
+
+      movel(p[.648694412958, -.298714793588, .028262294569, 2.218616937630, 2.188151448579, .016199925549], a=vs_la(1.2), v=vs_lv(0.25))
+
+    elif n == 31:
+
+      gripper_1_used = True
+
+      if (connectivity_checked[0] != 1):
+
+        if not(rq_set_sid(9, "1")):
+
+          popup("Gripper 1 must be connected to run this program.", "No connection", False, True, True)
+
+        end
+
+        connectivity_checked[0] = 1
+
+      end
+
+      if (status_checked[0] != 1):
+
+        if not(rq_is_gripper_activated("1")):
+
+          popup("Gripper 1 is not activated. Go to Installation tab > Gripper to activate it and run the program again.", "Not activated", False, True, True)
+
+        end
+
+        status_checked[0] = 1
+
+      end
+
+      rq_set_speed(128, "1")
+
+      current_speed[0] = 128
+
+      rq_set_force(64, "1")
+
+      current_force[0] = 64
+
+      rq_set_pos(0, "1")
+
+      rq_go_to("1")
+
+      rq_wait("1")
+
+      gripper_1_selected = True
+
+      gripper_2_selected = False
+
+      gripper_3_selected = False
+
+      gripper_4_selected = False
+
+      gripper_1_used = False
+
+      gripper_2_used = False
+
+      gripper_3_used = False
+
+      gripper_4_used = False
+
+      global vs_load = 0
+
+    elif n == 32:
+
+      movel(p[.648648103733, -.298708778202, .158607845332, 2.218708759993, 2.188265833073, .016076887507], a=vs_la(1.2), v=vs_lv(0.25))
+
+    elif n == 33:
+
+      movej(get_inverse_kin(p[0.535047302403, -0.496589481004, .126490015110, 2.218721129637, 2.188285961555, .016109562194], qnear=[1.9291670322418213, -0.9314001242267054, 1.0573968887329102, -1.715635124837057, -1.551058594380514, 1.9431649446487427]), a=vs_ja(1.3962634015954636), v=vs_jv(1.0471975511965976))
+
+    elif n == 34:
+
+      movel(p[0.648611831309, -0.501164017395, .003888385035, 2.218691849256, 2.188472648578, .016225012305], a=vs_la(1.2), v=vs_lv(0.25))
+
+    elif n == 35:
+
+      gripper_1_used = True
+
+      if (connectivity_checked[0] != 1):
+
+        if not(rq_set_sid(9, "1")):
+
+          popup("Gripper 1 must be connected to run this program.", "No connection", False, True, True)
+
+        end
+
+        connectivity_checked[0] = 1
+
+      end
+
+      if (status_checked[0] != 1):
+
+        if not(rq_is_gripper_activated("1")):
+
+          popup("Gripper 1 is not activated. Go to Installation tab > Gripper to activate it and run the program again.", "Not activated", False, True, True)
+
+        end
+
+        status_checked[0] = 1
+
+      end
+
+      rq_set_speed(128, "1")
+
+      current_speed[0] = 128
+
+      rq_set_force(64, "1")
+
+      current_force[0] = 64
+
+      rq_set_pos(255, "1")
+
+      rq_go_to("1")
+
+      rq_wait("1")
+
+      gripper_1_selected = True
+
+      gripper_2_selected = False
+
+      gripper_3_selected = False
+
+      gripper_4_selected = False
+
+      gripper_1_used = False
+
+      gripper_2_used = False
+
+      gripper_3_used = False
+
+      gripper_4_used = False
+
+      global vs_load = 1
+
+    elif n == 36:
+
+      movel(p[0.535047302403, -0.496589481004, .126490015110, 2.218721129637, 2.188285961555, .016109562194], a=vs_la(1.2), v=vs_lv(0.25))
+
+    elif n == 37:
+
+      vs_prepare_cylinder()
+
+      movel(pose_trans(pose_2, pose_trans(pose_inv(p[.374694822464, -.294734372485, .005910855257, -.005595047384, 3.131026346709, .039504962242]),p[.374713415135, -.294772290910, .067513233873, -.005612986833, 3.131071539302, .039568820160])), a=vs_la(1.2), v=vs_lv(0.25))
+
+    elif n == 38:
+
+      movel(pose_2, a=vs_la(1.2), v=vs_lv(0.25))
+
+    elif n == 39:
+
+      gripper_1_used = True
+
+      if (connectivity_checked[0] != 1):
+
+        if not(rq_set_sid(9, "1")):
+
+          popup("Gripper 1 must be connected to run this program.", "No connection", False, True, True)
+
+        end
+
+        connectivity_checked[0] = 1
+
+      end
+
+      if (status_checked[0] != 1):
+
+        if not(rq_is_gripper_activated("1")):
+
+          popup("Gripper 1 is not activated. Go to Installation tab > Gripper to activate it and run the program again.", "Not activated", False, True, True)
+
+        end
+
+        status_checked[0] = 1
+
+      end
+
+      rq_set_speed(0, "1")
+
+      current_speed[0] = 0
+
+      rq_set_force(0, "1")
+
+      current_force[0] = 0
+
+      rq_set_pos(110, "1")
+
+      rq_go_to("1")
+
+      rq_wait("1")
+
+      gripper_1_selected = True
+
+      gripper_2_selected = False
+
+      gripper_3_selected = False
+
+      gripper_4_selected = False
+
+      gripper_1_used = False
+
+      gripper_2_used = False
+
+      gripper_3_used = False
+
+      gripper_4_used = False
+
+      global vs_load = 0
+
+    elif n == 40:
+
+      set_payload(0.92)
+
+    elif n == 41:
+
+      sleep(0.5)
+
+    elif n == 42:
+
+      movel(pose_trans(pose_2, pose_trans(pose_inv(p[.374694822464, -.294734372485, .005910855257, -.005595047384, 3.131026346709, .039504962242]),p[.374695365245, -.294777369116, .067530986105, -.005520759172, 3.131041917859, .039442493926])), a=vs_la(1.2), v=vs_lv(0.25))
+
+    elif n == 43:
+
+      vs_prepare_cube()
+
+      movel(pose_trans(pose_3, pose_trans(pose_inv(p[.757450738307, .154663163544, .005788766890, -.006043107931, 3.131146772158, .039489747696]),p[.757496438800, .154628836054, .072144129680, -.006175492910, 3.131086591061, .039492030587])), a=vs_la(1.2), v=vs_lv(0.25))
+
+    elif n == 44:
+
+      movel(pose_3, a=vs_la(1.2), v=vs_lv(0.25))
+
+    elif n == 45:
+
+      gripper_1_used = True
+
+      if (connectivity_checked[0] != 1):
+
+        if not(rq_set_sid(9, "1")):
+
+          popup("Gripper 1 must be connected to run this program.", "No connection", False, True, True)
+
+        end
+
+        connectivity_checked[0] = 1
+
+      end
+
+      if (status_checked[0] != 1):
+
+        if not(rq_is_gripper_activated("1")):
+
+          popup("Gripper 1 is not activated. Go to Installation tab > Gripper to activate it and run the program again.", "Not activated", False, True, True)
+
+        end
+
+        status_checked[0] = 1
+
+      end
+
+      rq_set_speed(0, "1")
+
+      current_speed[0] = 0
+
+      rq_set_force(0, "1")
+
+      current_force[0] = 0
+
+      rq_set_pos(110, "1")
+
+      rq_go_to("1")
+
+      rq_wait("1")
+
+      gripper_1_selected = True
+
+      gripper_2_selected = False
+
+      gripper_3_selected = False
+
+      gripper_4_selected = False
+
+      gripper_1_used = False
+
+      gripper_2_used = False
+
+      gripper_3_used = False
+
+      gripper_4_used = False
+
+      global vs_load = 0
+
+    elif n == 46:
+
+      set_payload(0.92)
+
+    elif n == 47:
+
+      sleep(0.5)
+
+    elif n == 48:
+
+      movel(pose_trans(pose_3, pose_trans(pose_inv(p[.757450738307, .154663163544, .005788766890, -.006043107931, 3.131146772158, .039489747696]),p[.757430805529, .154588553127, .062858555465, -.006038912122, 3.131336344478, .039363364445])), a=vs_la(1.2), v=vs_lv(0.25))
+
+    elif n == 49:
+
+      global vs_error = 13
+
+    elif n == 50:
+
+      global vs_error = 13
+
+    elif n == 51:
+
+      gripper_1_used = True
+
+      if (connectivity_checked[0] != 1):
+
+        if not(rq_set_sid(9, "1")):
+
+          popup("Gripper 1 must be connected to run this program.", "No connection", False, True, True)
+
+        end
+
+        connectivity_checked[0] = 1
+
+      end
+
+      if (status_checked[0] != 1):
+
+        if not(rq_is_gripper_activated("1")):
+
+          popup("Gripper 1 is not activated. Go to Installation tab > Gripper to activate it and run the program again.", "Not activated", False, True, True)
+
+        end
+
+        status_checked[0] = 1
+
+      end
+
+      rq_set_speed(0, "1")
+
+      current_speed[0] = 0
+
+      rq_set_force(0, "1")
+
+      current_force[0] = 0
+
+      rq_set_pos(118, "1")
+
+      rq_go_to("1")
+
+      rq_wait("1")
+
+      gripper_1_selected = True
+
+      gripper_2_selected = False
+
+      gripper_3_selected = False
+
+      gripper_4_selected = False
+
+      gripper_1_used = False
+
+      gripper_2_used = False
+
+      gripper_3_used = False
+
+      gripper_4_used = False
+
+      global vs_load = 0
+
+    elif n == 52:
+
+      set_payload(0.92)
+
+    elif n == 53:
+
+      sleep(0.5)
+
+    elif n == 54:
+
+      global vs_error = 13
+
+    elif n == 55:
+
+      movej(get_inverse_kin(p[.469428746337, -.220494067585, .198063982018, -.006014554298, 3.131287459041, .039491365638], qnear=[2.4772486686706543, -1.5119765440570276, 1.6614856719970703, -1.712616268788473, -1.5447567144977015, 0.9025106430053711]), a=vs_ja(1.3962634015954636), v=vs_jv(1.0471975511965976))
+
+    elif n == 56:
+
+      sync()
+
+    elif n == 57:
+
+      movej(get_inverse_kin(p[.570814006317, -.298654020303, .126512177915, 2.218540837234, 2.188294969995, .016099035304], qnear=[2.4865713119506836, -1.1971038023578089, 1.4671015739440918, -1.8673437277423304, -1.5640338102923792, 2.500387668609619]), a=vs_ja(1.3962634015954636), v=vs_jv(1.0471975511965976))
+
+    end
+    return 0
+  end
+
+  def vs_at_visit_origin(saved):
+    local actual = get_actual_joint_positions()
+    local i = 0
+    while i < 6:
+      if actual[i] - saved[i] > 0.005 or actual[i] - saved[i] < -0.005:
+        return False
+      end
+      i = i + 1
+    end
+    return True
+  end
+
+  thread vs_visit_worker():
+    local legs = vs_visit_path(vs_visit_from, vs_visit)
+    local q0 = get_actual_joint_positions()
+    local p0 = get_actual_tcp_pose()
+    if legs[0] != 0:
+      global vs_motion_type = vs_kind(legs[0])
+      vs_run_action(legs[0])
+    end
+    local q1 = get_actual_joint_positions()
+    local p1 = get_actual_tcp_pose()
+    if legs[1] != 0:
+      global vs_motion_type = vs_kind(legs[1])
+      vs_run_action(legs[1])
+    end
+    local q2 = get_actual_joint_positions()
+    local p2 = get_actual_tcp_pose()
+    if legs[2] != 0:
+      global vs_motion_type = vs_kind(legs[2])
+      vs_run_action(legs[2])
+    end
+    local q3 = get_actual_joint_positions()
+    local p3 = get_actual_tcp_pose()
+    if legs[3] != 0:
+      global vs_motion_type = vs_kind(legs[3])
+      vs_run_action(legs[3])
+    end
+    global vs_state = 0
+    while not vs_visit_return:
+      sync()
+    end
+    if legs[3] != 0 and vs_error == 0:
+      global vs_motion_type = vs_kind(legs[3])
+      if vs_motion_type == 1:
+        movej(q3, a=0.5, v=0.25, r=0)
+      else:
+        movel(p3, a=0.2, v=0.05, r=0)
+      end
+      if not vs_at_visit_origin(q3):
+        global vs_error = 18
+      end
+    end
+    if legs[2] != 0 and vs_error == 0:
+      global vs_motion_type = vs_kind(legs[2])
+      if vs_motion_type == 1:
+        movej(q2, a=0.5, v=0.25, r=0)
+      else:
+        movel(p2, a=0.2, v=0.05, r=0)
+      end
+      if not vs_at_visit_origin(q2):
+        global vs_error = 18
+      end
+    end
+    if legs[1] != 0 and vs_error == 0:
+      global vs_motion_type = vs_kind(legs[1])
+      if vs_motion_type == 1:
+        movej(q1, a=0.5, v=0.25, r=0)
+      else:
+        movel(p1, a=0.2, v=0.05, r=0)
+      end
+      if not vs_at_visit_origin(q1):
+        global vs_error = 18
+      end
+    end
+    if legs[0] != 0 and vs_error == 0:
+      global vs_motion_type = vs_kind(legs[0])
+      if vs_motion_type == 1:
+        movej(q0, a=0.5, v=0.25, r=0)
+      else:
+        movel(p0, a=0.2, v=0.05, r=0)
+      end
+      if not vs_at_visit_origin(q0):
+        global vs_error = 18
+      end
+    end
+    global vs_done = True
+  end
+
+  thread vs_worker():
+    if vs_reversing:
+      if vs_back_type == 2:
+        movel(vs_back_pose, a=0.2, v=0.05)
+      else:
+        movej(vs_back_q, a=0.5, v=0.25)
+      end
+    else:
+      vs_run_action(vs_active)
+    end
+    global vs_done = True
+  end
+
+  def vs_start_action():
+    if vs_step == 0 or vs_step == 56 or vs_busy or vs_state >= 4:
+      return False
+    end
+    if vs_step == 1 and vs_fed >= 12:
+      vs_abort(12)
+      return False
+    end
+    if vs_step == 49 and not vs_discard_commissioned:
+      vs_abort(13)
+      return False
+    end
+    global vs_active = vs_step
+    global vs_origin_q = get_actual_joint_positions()
+    global vs_origin_pose = get_actual_tcp_pose()
+    global vs_motion_type = vs_kind(vs_step)
+    global vs_done = False
+    global vs_error = 0
+    global vs_busy = True
+    global vs_state = 1
+    global vs_worker_handle = run vs_worker()
+    return True
+  end
+
+  def vs_finish_action():
+    join vs_worker_handle
+    global vs_busy = False
+    if vs_error != 0:
+      vs_abort(vs_error)
+      return 0
+    end
+    if vs_visit != 0:
+      global vs_visit = 0
+      global vs_visit_return = False
+      global vs_state = 0
+      return 0
+    end
+    if vs_reversing:
+      global vs_reversing = False
+      global vs_step = vs_back_step
+      global vs_history = False
+      global vs_state = 0
+      return 0
+    end
+    if vs_active == 12:
+      global vs_fed = vs_fed + 1
+    end
+    if vs_active == 55 and vs_mode != 2 and not vs_finishing:
+      if vs_load != 0 or vs_cyl + vs_cube + vs_discard >= vs_fed:
+        vs_abort(15)
+        return 0
+      end
+      if vs_route == 1:
+        global vs_cyl = vs_cyl + 1
+      elif vs_route == 2:
+        global vs_cube = vs_cube + 1
+      elif vs_route == 3:
+        global vs_discard = vs_discard + 1
+      else:
+        vs_abort(16)
+        return 0
+      end
+    end
+    global vs_history = vs_reversible(vs_active)
+    if vs_history:
+      global vs_back_step = vs_active
+      global vs_back_type = vs_motion_type
+      global vs_back_q = vs_origin_q
+      global vs_back_pose = vs_origin_pose
+    end
+    global vs_last = vs_active
+    global vs_step = vs_next(vs_active)
+    global vs_state = 0
+    if vs_finishing and (vs_active == 8 or vs_active == 12 or vs_active == 22 or vs_active == 26 or vs_active == 36):
+      global vs_step = 0
+      global vs_drain = False
+    end
+    if vs_step == 0:
+      global vs_state = 2
+      global vs_conveyor_armed = False
+    end
+    if vs_active == 55:
+      global vs_route = 0
+      global vs_class = 0
+    end
+    if vs_target == vs_active:
+      global vs_target = 0
+    end
+    return 0
+  end
+
+  def vs_reject(reason):
+    global vs_reason = reason
+    global vs_state = 3
+  end
+
+  def vs_command(op, arg):
+    if op == 7:
+      vs_abort(0)
+      return 0
+    end
+    if op == 0:
+      return 0
+    end
+    if vs_state >= 4 or vs_state == 2:
+      return 0
+    end
+    if vs_visit != 0:
+      if op == 11 and arg == vs_visit and vs_state == 0 and not vs_visit_return:
+        global vs_state = 1
+        global vs_visit_return = True
+      end
+      return 0
+    end
+    if vs_busy:
+      global vs_reason = 1
+      return 0
+    end
+    global vs_state = 0
+    global vs_reason = 0
+    if op == 10:
+      local group = vs_visit_group()
+      local legs = vs_visit_path(group, arg)
+      if legs[0] == 0:
+        vs_reject(17)
+      else:
+        global vs_visit_from = group
+        global vs_visit = arg
+        global vs_visit_return = False
+        global vs_done = False
+        global vs_error = 0
+        global vs_motion_type = vs_kind(legs[0])
+        global vs_busy = True
+        global vs_state = 1
+        global vs_worker_handle = run vs_visit_worker()
+      end
+    elif op == 11:
+      vs_reject(17)
+    elif op == 9:
+      if vs_mode != -1 or arg != 1:
+        vs_reject(2)
+      else:
+        global vs_armed = True
+      end
+    elif op == 6 or op == 5:
+      if vs_mode != -1 or not vs_armed or not vs_motion_commissioned:
+        vs_reject(3)
+        return 0
+      end
+      if op == 6 and arg != 0 and arg != 1:
+        vs_reject(4)
+        return 0
+      end
+      if op == 6 and arg == 1 and not vs_auto_commissioned:
+        vs_reject(5)
+        return 0
+      end
+      if op == 5:
+        global vs_mode = 2
+        global vs_step = 23
+      else:
+        global vs_mode = arg
+        global vs_step = 1
+      end
+    elif op == 4:
+      global vs_conveyor_armed = False
+      if vs_load == 1:
+        vs_reject(7)
+        return 0
+      end
+      if vs_load == 2 and vs_last != 25 and vs_last != 26 and vs_last != 27 and vs_last != 28 and vs_last != 29 and vs_last != 30 and vs_step != 56:
+        vs_reject(6)
+        return 0
+      end
+      global vs_finishing = True
+      global vs_target = 0
+      global vs_conveyor_armed = False
+      if vs_load == 2:
+        if vs_last == 25 or vs_last == 30:
+          global vs_step = 31
+        elif vs_last == 26 or vs_last == 29:
+          global vs_step = 30
+        elif vs_last == 27 or vs_last == 28 or vs_step == 56:
+          global vs_step = 29
+        else:
+          vs_reject(6)
+          return 0
+        end
+        global vs_drain = True
+      elif vs_load != 0:
+        vs_reject(7)
+      elif vs_last == 5:
+        global vs_step = 8
+        global vs_drain = True
+      elif vs_last == 11:
+        global vs_step = 12
+        global vs_drain = True
+      elif vs_last == 20 or vs_last == 21:
+        global vs_step = 22
+        global vs_drain = True
+      elif vs_last == 24:
+        global vs_step = 26
+        global vs_drain = True
+      elif vs_last == 31:
+        global vs_step = 32
+        global vs_drain = True
+      elif vs_last == 34:
+        global vs_step = 36
+        global vs_drain = True
+      else:
+        global vs_step = 0
+        global vs_state = 2
+      end
+    elif op == 2:
+      if not vs_history:
+        vs_reject(8)
+      else:
+        global vs_reversing = True
+        global vs_active = vs_back_step
+        global vs_motion_type = vs_back_type
+        global vs_done = False
+        global vs_error = 0
+        global vs_busy = True
+        global vs_state = 1
+        global vs_worker_handle = run vs_worker()
+      end
+    elif op == 8:
+      if vs_mode != 2 or vs_step != 56:
+        vs_reject(9)
+      else:
+        global vs_step = 28
+        vs_start_action()
+      end
+    elif op == 3:
+      if (vs_mode != 0 and vs_mode != 2) or not vs_reachable(arg):
+        vs_reject(10)
+      else:
+        global vs_target = arg
+        vs_start_action()
+      end
+    elif op == 1:
+      vs_start_action()
+    else:
+      vs_reject(11)
+    end
+    return 0
+  end
+
+  def vs_main():
+    set_standard_digital_out(vs_conveyor_do, False)
+    local q = get_actual_joint_positions()
+    local home = [-3.5587941304982e-05,-1.57079631487002,4.81605529785156e-05,-1.57074815431704,8.38895794004202e-05,1.1984225238848e-05]
+    local i = 0
+    while i < 6:
+      if q[i] - home[i] > 0.03 or q[i] - home[i] < -0.03:
+        popup("Move to the taught initial pose on the pendant before starting. No automatic homing.", "Known start required", False, True, True)
+        halt
+      end
+      i = i + 1
+    end
+    if not socket_open(vs_pc_ip, vs_control_port, "vs_control"):
+      popup("Start the PC control window and check Ethernet settings.", "Control unavailable", False, True, True)
+      halt
+    end
+    if not socket_open(vs_pc_ip, vs_vision_port, "vs_vision"):
+      socket_close("vs_control")
+      popup("Vision socket unavailable.", "Vision unavailable", False, True, True)
+      halt
+    end
+    socket_send_string("HELLO 1 477e364c606a38a7", "vs_control")
+    socket_send_byte(10, "vs_control")
+    local io = run vs_io_loop()
+    while True:
+      local frame = socket_read_binary_integer(3, "vs_control", timeout=0.05)
+      if frame[0] == 3:
+        if frame[1] < 1 or frame[1] > 2000000000 or frame[2] < 0 or frame[2] > 11 or frame[3] < 0:
+          vs_abort(140)
+        elif frame[1] > vs_seq:
+          global vs_age = 0.0
+          global vs_seq = frame[1]
+          vs_command(frame[2], frame[3])
+        end
+      elif frame[0] != 0:
+        vs_abort(141)
+      end
+      if vs_age >= 2.0 and vs_state < 4:
+        vs_abort(142)
+      end
+      if vs_busy and vs_done:
+        vs_finish_action()
+      end
+      if not vs_busy and vs_state < 4 and vs_state != 2 and vs_step != 0 and vs_step != 56:
+        if vs_mode == 1 or vs_drain or (vs_target > 0 and not vs_barrier(vs_step)):
+          vs_start_action()
+        end
+      end
+      if not vs_telemetry():
+        vs_abort(143)
+        sleep(0.05)
+        kill io
+        set_standard_digital_out(vs_conveyor_do, False)
+        socket_close("vs_vision")
+        socket_close("vs_control")
+        halt
+      end
+      sync()
+    end
+  end
+
+  vs_main()
+end
