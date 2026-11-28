@@ -1,8 +1,0 @@
-{
-  "previous_robot": {
-    "robot/PROGRAM_TREE.txt": "e862e7266ca69d4df1fa6c69d025e2179d41437eafb161889aa585ebe9dcc285",
-    "robot/VisionShapeSorter.urp": "012ceab2acb24ce6b1b6cfd6fa34b75fd825762508e5f5e81c74b8664e39dafe",
-    "robot/VisionShapeSorter.xml": "b3025aadf5b6b30ab94d129794253fd5bfa7354a18b32c4c59acb76a35e9d292",
-    "robot/vision_client.script": "4d872fa06ed1e96959a77ff5b561b7b35b5fe093ed37dac1b88d9c6b75e0497a"
-  }
-}
